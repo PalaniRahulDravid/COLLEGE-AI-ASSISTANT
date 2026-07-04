@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { Plus, Send, Sparkles, Trash2, MessagesSquare } from "lucide-react";
+import { Plus, Send, Sparkles, Trash2, MessagesSquare, FileText } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { api, type Citation } from "@/services/api";
 
 export const Route = createFileRoute("/_shell/chat")({
   component: ChatPage,
@@ -11,6 +12,7 @@ interface Message {
   id: string;
   role: "user" | "assistant";
   content: string;
+  citations?: Citation[];
 }
 
 interface Session {
@@ -68,7 +70,7 @@ function ChatPage() {
     });
   };
 
-  const send = () => {
+  const send = async () => {
     const text = input.trim();
     if (!text) return;
     const userMsg: Message = { id: "u" + Date.now(), role: "user", content: text };
@@ -81,19 +83,29 @@ function ChatPage() {
     );
     setInput("");
     setIsTyping(true);
-    // Placeholder — no AI yet
-    setTimeout(() => {
+    try {
+      const res = await api.chat(text);
       const aiMsg: Message = {
         id: "a" + Date.now(),
         role: "assistant",
-        content:
-          "_(RAG pipeline not yet wired up — this is a UI placeholder. Once the backend is connected, responses will stream here with citations from your uploaded documents.)_",
+        content: res.reply,
+        citations: res.citations,
       };
       setSessions((p) =>
         p.map((s) => (s.id === activeId ? { ...s, messages: [...s.messages, aiMsg] } : s)),
       );
+    } catch (e: any) {
+      const aiMsg: Message = {
+        id: "a" + Date.now(),
+        role: "assistant",
+        content: `_Error reaching the assistant: ${e?.message ?? "unknown error"}_`,
+      };
+      setSessions((p) =>
+        p.map((s) => (s.id === activeId ? { ...s, messages: [...s.messages, aiMsg] } : s)),
+      );
+    } finally {
       setIsTyping(false);
-    }, 900);
+    }
   };
 
   return (
