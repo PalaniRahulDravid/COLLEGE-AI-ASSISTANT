@@ -1,4 +1,5 @@
 from functools import lru_cache
+from pathlib import Path
 from pydantic_settings import BaseSettings
 
 
@@ -12,18 +13,31 @@ class Settings(BaseSettings):
         "http://localhost:3000",
     ]
 
-    # AI stack — reserved for phase 2
+    # AI stack
     gemini_api_key: str = ""
-    embedding_model: str = "all-MiniLM-L6-v2"
-    chunk_size: int = 512
-    chunk_overlap: int = 64
+    gemini_model: str = "gemini-1.5-flash"
+    embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
+    chunk_size: int = 1000
+    chunk_overlap: int = 200
+    top_k: int = 5
+
+    # Storage
+    data_dir: str = "./data"
+    documents_dir: str = "./data/documents"
     chroma_persist_dir: str = "./data/chroma"
+    chroma_collection: str = "college_docs"
 
     class Config:
         env_file = ".env"
         env_file_encoding = "utf-8"
 
+    def ensure_dirs(self) -> None:
+        for p in (self.data_dir, self.documents_dir, self.chroma_persist_dir):
+            Path(p).mkdir(parents=True, exist_ok=True)
+
 
 @lru_cache
 def get_settings() -> Settings:
-    return Settings()
+    s = Settings()
+    s.ensure_dirs()
+    return s
