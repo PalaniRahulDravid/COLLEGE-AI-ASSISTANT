@@ -1,1 +1,3 @@
-# Reserved for phase 2 — sentence-transformer wrappers.
+from .embedder import get_embedder, Embedder
+
+__all__ = ["get_embedder", "Embedder"]

@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { Plus, Send, Sparkles, Trash2, MessagesSquare } from "lucide-react";
+import { Plus, Send, Sparkles, Trash2, MessagesSquare, FileText } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { api, type Citation } from "@/services/api";
 
 export const Route = createFileRoute("/_shell/chat")({
   component: ChatPage,
@@ -11,6 +12,7 @@ interface Message {
   id: string;
   role: "user" | "assistant";
   content: string;
+  citations?: Citation[];
 }
 
 interface Session {
@@ -68,7 +70,7 @@ function ChatPage() {
     });
   };
 
-  const send = () => {
+  const send = async () => {
     const text = input.trim();
     if (!text) return;
     const userMsg: Message = { id: "u" + Date.now(), role: "user", content: text };
@@ -81,19 +83,29 @@ function ChatPage() {
     );
     setInput("");
     setIsTyping(true);
-    // Placeholder — no AI yet
-    setTimeout(() => {
+    try {
+      const res = await api.chat(text);
       const aiMsg: Message = {
         id: "a" + Date.now(),
         role: "assistant",
-        content:
-          "_(RAG pipeline not yet wired up — this is a UI placeholder. Once the backend is connected, responses will stream here with citations from your uploaded documents.)_",
+        content: res.reply,
+        citations: res.citations,
       };
       setSessions((p) =>
         p.map((s) => (s.id === activeId ? { ...s, messages: [...s.messages, aiMsg] } : s)),
       );
+    } catch (e: any) {
+      const aiMsg: Message = {
+        id: "a" + Date.now(),
+        role: "assistant",
+        content: `_Error reaching the assistant: ${e?.message ?? "unknown error"}_`,
+      };
+      setSessions((p) =>
+        p.map((s) => (s.id === activeId ? { ...s, messages: [...s.messages, aiMsg] } : s)),
+      );
+    } finally {
       setIsTyping(false);
-    }, 900);
+    }
   };
 
   return (
@@ -187,17 +199,41 @@ function ChatPage() {
                     >
                       {m.role === "user" ? "AK" : <Sparkles className="h-4 w-4" />}
                     </div>
-                    <div
-                      className={cn(
-                        "max-w-[80%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed",
-                        m.role === "user"
-                          ? "rounded-br-md bg-primary text-primary-foreground"
-                          : "rounded-bl-md bg-surface text-foreground",
+                    <div className={cn("max-w-[80%]", m.role === "user" && "flex flex-col items-end")}>
+                      <div
+                        className={cn(
+                          "rounded-2xl px-4 py-2.5 text-sm leading-relaxed",
+                          m.role === "user"
+                            ? "rounded-br-md bg-primary text-primary-foreground"
+                            : "rounded-bl-md bg-surface text-foreground",
+                        )}
+                        dangerouslySetInnerHTML={{
+                          __html: m.content
+                            .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+                            .replace(/_(.+?)_/g, "<em>$1</em>"),
+                        }}
+                      />
+                      {m.role === "assistant" && m.citations && m.citations.length > 0 && (
+                        <div className="mt-2 space-y-1">
+                          <p className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
+                            Sources
+                          </p>
+                          <div className="flex flex-wrap gap-1.5">
+                            {m.citations.map((c, i) => (
+                              <span
+                                key={i}
+                                className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-2 py-1 text-[11px] text-muted-foreground"
+                              >
+                                <FileText className="h-3 w-3 text-brand" />
+                                <span className="text-foreground">{c.document_name}</span>
+                                {c.sheet_name && <span>· {c.sheet_name}</span>}
+                                {c.paragraph_number != null && <span>· ¶{c.paragraph_number}</span>}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
                       )}
-                      dangerouslySetInnerHTML={{
-                        __html: m.content.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/_(.+?)_/g, "<em>$1</em>"),
-                      }}
-                    />
+                    </div>
                   </div>
                 ))}
                 {isTyping && (
