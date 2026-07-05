@@ -28,15 +28,20 @@ def clean_text(text: str) -> str:
     return text.strip()
 
 
+SUPPORTED_EXTENSIONS = {".docx", ".xlsx", ".xlsm", ".pdf"}
+
+
 def load_document(path: str | Path) -> list[LoadedChunk]:
     p = Path(path)
     ext = p.suffix.lower()
-    # Local imports to avoid cycles.
     from .docx_loader import load_docx
     from .xlsx_loader import load_xlsx
+    from .pdf_loader import load_pdf
 
     if ext == ".docx":
         return load_docx(p)
     if ext in {".xlsx", ".xlsm"}:
         return load_xlsx(p)
+    if ext == ".pdf":
+        return load_pdf(p)
     raise ValueError(f"Unsupported document type: {ext}")

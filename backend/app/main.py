@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api import (
     chat,
+    chats,
     dashboard,
     documents,
     health,
@@ -15,15 +16,20 @@ from app.api import (
     status as status_api,
 )
 from app.core.config import get_settings
-from app.core.logging import setup_logging
+from app.core.logging import get_logger, setup_logging
+from app.db import mongo_available
 
 setup_logging()
+log = get_logger(__name__)
 settings = get_settings()
 
 app = FastAPI(
     title="College AI Assistant API",
-    version="1.0.0",
-    description="RAG-powered college knowledge assistant (DOCX + XLSX, ChromaDB, Gemini).",
+    version="1.1.0",
+    description=(
+        "Production RAG assistant grounded in college documents. "
+        "Metadata & chat history: MongoDB Atlas. Embeddings: ChromaDB. LLM: Gemini."
+    ),
 )
 
 app.add_middleware(
@@ -39,9 +45,21 @@ app.include_router(status_api.router, tags=["status"])
 app.include_router(dashboard.router, tags=["dashboard"])
 app.include_router(documents.router, tags=["documents"])
 app.include_router(chat.router, tags=["chat"])
+app.include_router(chats.router)
 app.include_router(settings_api.router, tags=["settings"])
+
+
+@app.on_event("startup")
+def _startup_diagnostics() -> None:
+    ok, err = mongo_available()
+    if ok:
+        log.info("MongoDB: connected (%s)", settings.mongodb_db)
+    else:
+        log.warning("MongoDB: NOT CONNECTED — %s", err)
+    if not settings.gemini_api_key:
+        log.warning("GEMINI_API_KEY missing — /chat will return 503 until configured.")
 
 
 @app.get("/")
 def root() -> dict:
-    return {"name": "College AI Assistant API", "version": "1.0.0", "docs": "/docs"}
+    return {"name": "College AI Assistant API", "version": "1.1.0", "docs": "/docs"}

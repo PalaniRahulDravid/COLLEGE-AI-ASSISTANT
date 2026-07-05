@@ -27,6 +27,10 @@ class Settings(BaseSettings):
     chroma_persist_dir: str = "./data/chroma"
     chroma_collection: str = "college_docs"
 
+    # MongoDB
+    mongodb_uri: str = ""
+    mongodb_db: str = "college_ai"
+
     class Config:
         env_file = ".env"
         env_file_encoding = "utf-8"

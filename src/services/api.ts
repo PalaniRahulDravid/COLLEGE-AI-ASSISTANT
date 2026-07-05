@@ -15,12 +15,19 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     ...init,
   });
   if (!res.ok) {
-    const detail = await res.text().catch(() => "");
-    throw new Error(`API ${res.status}: ${detail || res.statusText}`);
+    let detail = "";
+    try {
+      const body = await res.json();
+      detail = body?.detail ?? JSON.stringify(body);
+    } catch {
+      detail = await res.text().catch(() => "");
+    }
+    throw new Error(detail || `${res.status} ${res.statusText}`);
   }
   return res.json() as Promise<T>;
 }
 
+// ── Types ────────────────────────────────────────────────────────────────
 export interface Citation {
   document_name: string;
   sheet_name?: string | null;
@@ -34,24 +41,113 @@ export interface ChatResponse {
   retrieval_ms: number;
   generation_ms: number;
   query: string;
+  chat_id: string | null;
 }
 
 export interface UploadResult {
   filename: string;
-  status: string;
+  status: "indexed" | "failed" | "rejected" | string;
   chunks?: number | null;
   error?: string | null;
 }
 
+export interface DocumentInfo {
+  filename: string;
+  documentType: string;
+  fileSize: number;
+  chunkCount: number;
+  indexStatus: string;
+  embeddingModel: string;
+  uploadedAt?: string | null;
+  updatedAt?: string | null;
+}
+
+export interface ChatSession {
+  chatId: string;
+  title: string;
+  createdAt: string;
+  updatedAt: string;
+  lastMessage: string;
+  messageCount: number;
+}
+
+export interface StoredMessage {
+  messageId: string;
+  chatId: string;
+  role: "user" | "assistant";
+  content: string;
+  citations: Citation[];
+  retrievalTime: number | null;
+  generationTime: number | null;
+  timestamp: string;
+}
+
+export interface StatusResponse {
+  status: string;
+  documents_on_disk: number;
+  indexed_documents: number;
+  total_chunks: number;
+  embedding_model: string;
+  llm_model: string;
+  gemini_configured: boolean;
+  vector_db: string;
+  mongodb_connected: boolean;
+  mongodb_error?: string | null;
+}
+
+export interface DashboardResponse {
+  documents: { onDisk: number; indexed: number; chunks: number };
+  chats: { total: number; messages: number };
+  config: {
+    embeddingModel: string;
+    vectorDb: string;
+    llm: string;
+    geminiConfigured: boolean;
+  };
+  performance: {
+    chats7d: number;
+    uploads7d: number;
+    avgRetrievalMs: number;
+    avgGenerationMs: number;
+  };
+  queryVolume: { date: string; count: number }[];
+  recentUploads: { filename: string; chunks: number; uploadedAt?: string }[];
+  mongo: { connected: boolean; error?: string | null };
+}
+
+export interface SettingsResponse {
+  runtime: {
+    embeddingModel: string;
+    llmModel: string;
+    chunkSize: number;
+    chunkOverlap: number;
+    topK: number;
+    geminiConfigured: boolean;
+    vectorDb: string;
+    chromaPersistDir: string;
+  };
+  user: {
+    chunkSize?: number;
+    chunkOverlap?: number;
+    topK?: number;
+    theme?: string;
+    geminiApiKeyConfigured?: boolean;
+  };
+}
+
+// ── Client ───────────────────────────────────────────────────────────────
 export const api = {
   health: () => request<{ status: string; version: string }>("/health"),
-  status: () => request<any>("/status"),
-  dashboard: () => request<any>("/dashboard"),
-  documents: () => request<{ documents: { name: string; chunks: number }[] }>("/documents"),
+  status: () => request<StatusResponse>("/status"),
+  dashboard: () => request<DashboardResponse>("/dashboard"),
+
+  // Documents
+  documents: () => request<{ documents: DocumentInfo[] }>("/documents"),
   deleteDocument: (name: string) =>
-    request<{ deleted: string; chunks_removed: number }>(`/documents/${encodeURIComponent(name)}`, {
-      method: "DELETE",
-    }),
+    request<{ deleted: string; chunks_removed: number }>(
+      `/documents/${encodeURIComponent(name)}`,
+      { method: "DELETE" },
+    ),
   upload: (files: File[]) => {
     const form = new FormData();
     files.forEach((f) => form.append("files", f));
@@ -62,10 +158,32 @@ export const api = {
   },
   reindex: () =>
     request<{ indexed: UploadResult[]; total_chunks: number }>("/index", { method: "POST" }),
-  chat: (message: string) =>
+
+  // Chats
+  chat: (message: string, chatId?: string | null) =>
     request<ChatResponse>("/chat", {
       method: "POST",
-      body: JSON.stringify({ message }),
+      body: JSON.stringify({ message, chat_id: chatId ?? null }),
     }),
-  settings: () => request<any>("/settings"),
+  listChats: () => request<{ sessions: ChatSession[] }>("/chats"),
+  createChat: () => request<ChatSession>("/chats", { method: "POST" }),
+  renameChat: (chatId: string, title: string) =>
+    request<ChatSession>(`/chats/${chatId}`, {
+      method: "PATCH",
+      body: JSON.stringify({ title }),
+    }),
+  deleteChat: (chatId: string) =>
+    request<{ deleted: string }>(`/chats/${chatId}`, { method: "DELETE" }),
+  chatMessages: (chatId: string) =>
+    request<{ messages: StoredMessage[] }>(`/chats/${chatId}/messages`),
+  clearChatMessages: (chatId: string) =>
+    request<{ cleared: number }>(`/chats/${chatId}/messages`, { method: "DELETE" }),
+
+  // Settings
+  settings: () => request<SettingsResponse>("/settings"),
+  updateSettings: (patch: Record<string, unknown>) =>
+    request<Record<string, unknown>>("/settings", {
+      method: "PUT",
+      body: JSON.stringify(patch),
+    }),
 };
