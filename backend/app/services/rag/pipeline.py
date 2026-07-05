@@ -5,6 +5,7 @@ Answer: embed query → top-k retrieve → prompt → Gemini → cite sources.
 """
 from __future__ import annotations
 
+import re
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -23,6 +24,9 @@ log = get_logger(__name__)
 
 # Below this retrieval similarity we treat the corpus as "no relevant match".
 MIN_SCORE = 0.25
+
+# Strip developer-style source tags accidentally echoed by the LLM.
+_SOURCE_TAG = re.compile(r"\s*\[Source\s+\d+[^\]]*\]\s*", re.IGNORECASE)
 
 
 @dataclass
@@ -87,7 +91,7 @@ def reindex_all() -> list[IngestResult]:
     docs_dir = Path(settings.documents_dir)
     results: list[IngestResult] = []
     for f in sorted(docs_dir.glob("*")):
-        if f.suffix.lower() not in {".docx", ".xlsx", ".xlsm"}:
+        if f.suffix.lower() not in {".docx", ".xlsx", ".xlsm", ".pdf"}:
             continue
         try:
             results.append(ingest_document(f))
@@ -127,6 +131,8 @@ def answer_question(question: str) -> AnswerResult:
     generation_ms = int((time.perf_counter() - t1) * 1000)
     log.info("Generated answer in %dms", generation_ms)
 
+    answer = _clean_answer(answer)
+
     if _is_no_answer(answer):
         return AnswerResult(
             answer=NO_ANSWER,
@@ -141,6 +147,12 @@ def answer_question(question: str) -> AnswerResult:
         retrieval_ms=retrieval_ms,
         generation_ms=generation_ms,
     )
+
+
+def _clean_answer(text: str) -> str:
+    cleaned = _SOURCE_TAG.sub(" ", text)
+    cleaned = re.sub(r"\s{2,}", " ", cleaned)
+    return cleaned.strip()
 
 
 def _is_no_answer(text: str) -> bool:
