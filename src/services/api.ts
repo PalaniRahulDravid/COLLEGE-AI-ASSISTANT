@@ -47,7 +47,10 @@ export interface AuthUser {
   email: string;
   role: "SUPER_ADMIN" | "ADMIN" | "STUDENT" | string;
   department: string;
+  designation?: string;
+  phone?: string;
   isActive: boolean;
+  mustChangePassword?: boolean;
 }
 
 export interface LoginResponse {
@@ -55,6 +58,53 @@ export interface LoginResponse {
   tokenType: string;
   expiresInMinutes: number;
   user: AuthUser;
+  mustChangePassword: boolean;
+}
+
+// ── Admin management ─────────────────────────────────────────────────────
+export type AdminStatus = "ACTIVE" | "INACTIVE" | "DISABLED";
+
+export interface AdminRecord {
+  userId: string;
+  name: string;
+  email: string;
+  role: "SUPER_ADMIN" | "ADMIN";
+  department: string;
+  designation: string;
+  phone: string;
+  status: AdminStatus;
+  isActive: boolean;
+  mustChangePassword: boolean;
+  lastLogin: string | null;
+  createdAt: string | null;
+  updatedAt: string | null;
+  createdBy: string | null;
+}
+
+export interface CreateAdminPayload {
+  name: string;
+  email: string;
+  department: string;
+  designation: string;
+  phone: string;
+}
+
+export interface CreateAdminResponse {
+  admin: AdminRecord;
+  temporaryPassword: string;
+  emailSent: boolean;
+}
+
+export interface AdminActivityEvent {
+  eventId: string;
+  action: string;
+  actorUserId: string | null;
+  actorEmail: string | null;
+  targetUserId: string | null;
+  targetEmail: string | null;
+  ip: string;
+  metadata: Record<string, unknown>;
+  timestamp: string;
 }
 
 // ── Types ────────────────────────────────────────────────────────────────
