@@ -1,9 +1,40 @@
-import { Bell, Moon, Search, Sun } from "lucide-react";
+import { Bell, LogOut, Moon, Search, Sun } from "lucide-react";
+import { useNavigate } from "@tanstack/react-router";
 import { useTheme } from "@/contexts/ThemeContext";
+import { useAuth } from "@/contexts/AuthContext";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+
+function initials(name: string): string {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((s) => s[0]?.toUpperCase() ?? "")
+    .join("") || "?";
+}
+
+function roleLabel(role: string | undefined): string {
+  switch (role) {
+    case "SUPER_ADMIN":
+      return "Super Admin";
+    case "ADMIN":
+      return "Admin";
+    case "STUDENT":
+      return "Student";
+    default:
+      return "Member";
+  }
+}
 
 export function Topbar() {
   const { theme, toggleTheme } = useTheme();
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+
+  async function handleLogout() {
+    await logout();
+    navigate({ to: "/login", replace: true });
+  }
 
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-border bg-background/80 px-5 backdrop-blur-xl">
@@ -37,14 +68,22 @@ export function Topbar() {
         <div className="ml-2 flex items-center gap-2.5 rounded-xl border border-border bg-surface py-1.5 pl-1.5 pr-3">
           <Avatar className="h-7 w-7">
             <AvatarFallback className="bg-brand text-brand-foreground text-xs font-semibold">
-              AK
+              {initials(user?.name ?? "?")}
             </AvatarFallback>
           </Avatar>
           <div className="hidden text-left sm:block">
-            <p className="text-xs font-medium leading-tight text-foreground">Admin</p>
-            <p className="font-mono text-[10px] text-muted-foreground">Faculty</p>
+            <p className="text-xs font-medium leading-tight text-foreground">{user?.name ?? "Guest"}</p>
+            <p className="font-mono text-[10px] text-muted-foreground">{roleLabel(user?.role)}</p>
           </div>
         </div>
+        <button
+          onClick={handleLogout}
+          aria-label="Sign out"
+          title="Sign out"
+          className="grid h-10 w-10 place-items-center rounded-xl border border-border bg-surface text-muted-foreground transition-colors hover:bg-accent hover:text-destructive"
+        >
+          <LogOut className="h-4 w-4" />
+        </button>
       </div>
     </header>
   );
