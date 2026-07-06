@@ -1,12 +1,43 @@
-import { Outlet, createFileRoute } from "@tanstack/react-router";
+import { Outlet, createFileRoute, useNavigate, useRouterState } from "@tanstack/react-router";
+import { useEffect } from "react";
+import { Loader2 } from "lucide-react";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { Topbar } from "@/components/layout/Topbar";
+import { useAuth, canAccessRoute, defaultRouteForRole } from "@/contexts/AuthContext";
 
 export const Route = createFileRoute("/_shell")({
   component: ShellLayout,
 });
 
 function ShellLayout() {
+  const { user, loading } = useAuth();
+  const navigate = useNavigate();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+
+  useEffect(() => {
+    if (loading) return;
+    if (!user) {
+      navigate({ to: "/login", search: { redirect: pathname }, replace: true });
+      return;
+    }
+    if (!canAccessRoute(user.role, pathname)) {
+      // Students trying to hit admin pages → send to their default view.
+      if (user.role === "STUDENT") {
+        navigate({ to: defaultRouteForRole(user.role), replace: true });
+      } else {
+        navigate({ to: "/unauthorized", replace: true });
+      }
+    }
+  }, [loading, user, pathname, navigate]);
+
+  if (loading || !user) {
+    return (
+      <div className="grid min-h-screen w-full place-items-center bg-background">
+        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
   return (
     <div className="flex min-h-screen w-full bg-background">
       <Sidebar />

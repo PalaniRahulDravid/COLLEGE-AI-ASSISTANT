@@ -16,3 +16,8 @@ numpy==1.26.4
 
 # Persistence
 pymongo==4.10.1
+
+# Auth
+bcrypt==4.2.0
+pyjwt==2.9.0
+email-validator==2.2.0

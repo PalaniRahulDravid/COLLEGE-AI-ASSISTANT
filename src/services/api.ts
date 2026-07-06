@@ -9,11 +9,23 @@ const BASE_URL =
   (typeof import.meta !== "undefined" && (import.meta as any).env?.VITE_API_BASE_URL) ||
   "http://localhost:8000";
 
+let authToken: string | null = null;
+
+export function setAuthToken(token: string | null) {
+  authToken = token;
+}
+
+export function getAuthToken(): string | null {
+  return authToken;
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${BASE_URL}${path}`, {
-    headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
-    ...init,
-  });
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    ...((init?.headers as Record<string, string>) ?? {}),
+  };
+  if (authToken) headers["Authorization"] = `Bearer ${authToken}`;
+  const res = await fetch(`${BASE_URL}${path}`, { ...init, headers });
   if (!res.ok) {
     let detail = "";
     try {
@@ -22,9 +34,27 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     } catch {
       detail = await res.text().catch(() => "");
     }
-    throw new Error(detail || `${res.status} ${res.statusText}`);
+    const err = new Error(detail || `${res.status} ${res.statusText}`) as Error & { status?: number };
+    err.status = res.status;
+    throw err;
   }
   return res.json() as Promise<T>;
+}
+
+export interface AuthUser {
+  userId: string;
+  name: string;
+  email: string;
+  role: "SUPER_ADMIN" | "ADMIN" | "STUDENT" | string;
+  department: string;
+  isActive: boolean;
+}
+
+export interface LoginResponse {
+  accessToken: string;
+  tokenType: string;
+  expiresInMinutes: number;
+  user: AuthUser;
 }
 
 // ── Types ────────────────────────────────────────────────────────────────
@@ -141,6 +171,15 @@ export const api = {
   status: () => request<StatusResponse>("/status"),
   dashboard: () => request<DashboardResponse>("/dashboard"),
 
+  // Auth
+  login: (email: string, password: string) =>
+    request<LoginResponse>("/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ email, password }),
+    }),
+  logout: () => request<{ status: string }>("/auth/logout", { method: "POST" }),
+  me: () => request<AuthUser>("/auth/me"),
+
   // Documents
   documents: () => request<{ documents: DocumentInfo[] }>("/documents"),
   deleteDocument: (name: string) =>
@@ -151,7 +190,9 @@ export const api = {
   upload: (files: File[]) => {
     const form = new FormData();
     files.forEach((f) => form.append("files", f));
-    return fetch(`${BASE_URL}/upload`, { method: "POST", body: form }).then(async (r) => {
+    const headers: Record<string, string> = {};
+    if (authToken) headers["Authorization"] = `Bearer ${authToken}`;
+    return fetch(`${BASE_URL}/upload`, { method: "POST", body: form, headers }).then(async (r) => {
       if (!r.ok) throw new Error(`Upload failed: ${r.status}`);
       return (await r.json()) as { uploaded: UploadResult[] };
     });

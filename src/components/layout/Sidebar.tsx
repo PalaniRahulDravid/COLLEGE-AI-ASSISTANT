@@ -12,18 +12,23 @@ import {
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 
-const items = [
-  { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { to: "/chat", label: "AI Chat", icon: MessagesSquare },
-  { to: "/knowledge", label: "Knowledge Base", icon: Library },
-  { to: "/documents", label: "Documents", icon: FileStack },
-  { to: "/analytics", label: "Analytics", icon: BarChart3 },
-  { to: "/settings", label: "Settings", icon: Settings },
+import { useAuth } from "@/contexts/AuthContext";
+
+const allItems = [
+  { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard, roles: ["SUPER_ADMIN", "ADMIN"] },
+  { to: "/chat", label: "AI Chat", icon: MessagesSquare, roles: ["SUPER_ADMIN", "ADMIN", "STUDENT"] },
+  { to: "/knowledge", label: "Knowledge Base", icon: Library, roles: ["SUPER_ADMIN", "ADMIN"] },
+  { to: "/documents", label: "Documents", icon: FileStack, roles: ["SUPER_ADMIN", "ADMIN"] },
+  { to: "/analytics", label: "Analytics", icon: BarChart3, roles: ["SUPER_ADMIN", "ADMIN"] },
+  { to: "/settings", label: "Settings", icon: Settings, roles: ["SUPER_ADMIN", "ADMIN"] },
 ] as const;
 
 export function Sidebar() {
   const [collapsed, setCollapsed] = useState(false);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const { user } = useAuth();
+  const role = user?.role ?? "STUDENT";
+  const items = allItems.filter((i) => (i.roles as readonly string[]).includes(role));
 
   return (
     <aside
