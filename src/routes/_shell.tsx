@@ -20,8 +20,11 @@ function ShellLayout() {
       navigate({ to: "/login", search: { redirect: pathname }, replace: true });
       return;
     }
+    if (user.mustChangePassword && !pathname.startsWith("/change-password")) {
+      navigate({ to: "/change-password", replace: true });
+      return;
+    }
     if (!canAccessRoute(user.role, pathname)) {
-      // Students trying to hit admin pages → send to their default view.
       if (user.role === "STUDENT") {
         navigate({ to: defaultRouteForRole(user.role), replace: true });
       } else {
