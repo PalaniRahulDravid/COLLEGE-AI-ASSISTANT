@@ -3,7 +3,9 @@
 Run locally with:
     uvicorn app.main:app --reload --port 8000
 """
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
+
+from app.middleware.auth import require_admin, require_any_authenticated
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api import (
@@ -44,12 +46,15 @@ app.add_middleware(
 
 app.include_router(health.router, tags=["health"])
 app.include_router(auth_api.router)
-app.include_router(status_api.router, tags=["status"])
-app.include_router(dashboard.router, tags=["dashboard"])
-app.include_router(documents.router, tags=["documents"])
-app.include_router(chat.router, tags=["chat"])
-app.include_router(chats.router)
-app.include_router(settings_api.router, tags=["settings"])
+_admin_dep = [Depends(require_admin)]
+_auth_dep = [Depends(require_any_authenticated)]
+
+app.include_router(status_api.router, tags=["status"], dependencies=_admin_dep)
+app.include_router(dashboard.router, tags=["dashboard"], dependencies=_admin_dep)
+app.include_router(documents.router, tags=["documents"], dependencies=_admin_dep)
+app.include_router(settings_api.router, tags=["settings"], dependencies=_admin_dep)
+app.include_router(chat.router, tags=["chat"], dependencies=_auth_dep)
+app.include_router(chats.router, dependencies=_auth_dep)
 
 
 @app.on_event("startup")
