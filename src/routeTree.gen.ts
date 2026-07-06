@@ -18,9 +18,9 @@ import { Route as ShellKnowledgeRouteImport } from './routes/_shell.knowledge'
 import { Route as ShellDocumentsRouteImport } from './routes/_shell.documents'
 import { Route as ShellDashboardRouteImport } from './routes/_shell.dashboard'
 import { Route as ShellChatRouteImport } from './routes/_shell.chat'
+import { Route as ShellChangePasswordRouteImport } from './routes/_shell.change-password'
 import { Route as ShellAnalyticsRouteImport } from './routes/_shell.analytics'
 import { Route as ShellAdminsRouteImport } from './routes/_shell.admins'
-import { Route as ShellChangePasswordRouteImport } from './routes/_shell.change-password'
 
 const UnauthorizedRoute = UnauthorizedRouteImport.update({
   id: '/unauthorized',
@@ -66,6 +66,11 @@ const ShellChatRoute = ShellChatRouteImport.update({
   path: '/chat',
   getParentRoute: () => ShellRoute,
 } as any)
+const ShellChangePasswordRoute = ShellChangePasswordRouteImport.update({
+  id: '/change-password',
+  path: '/change-password',
+  getParentRoute: () => ShellRoute,
+} as any)
 const ShellAnalyticsRoute = ShellAnalyticsRouteImport.update({
   id: '/analytics',
   path: '/analytics',
@@ -74,11 +79,6 @@ const ShellAnalyticsRoute = ShellAnalyticsRouteImport.update({
 const ShellAdminsRoute = ShellAdminsRouteImport.update({
   id: '/admins',
   path: '/admins',
-  getParentRoute: () => ShellRoute,
-} as any)
-const ShellChangePasswordRoute = ShellChangePasswordRouteImport.update({
-  id: '/change-password',
-  path: '/change-password',
   getParentRoute: () => ShellRoute,
 } as any)
 
@@ -238,6 +238,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShellChatRouteImport
       parentRoute: typeof ShellRoute
     }
+    '/_shell/change-password': {
+      id: '/_shell/change-password'
+      path: '/change-password'
+      fullPath: '/change-password'
+      preLoaderRoute: typeof ShellChangePasswordRouteImport
+      parentRoute: typeof ShellRoute
+    }
     '/_shell/analytics': {
       id: '/_shell/analytics'
       path: '/analytics'
@@ -250,13 +257,6 @@ declare module '@tanstack/react-router' {
       path: '/admins'
       fullPath: '/admins'
       preLoaderRoute: typeof ShellAdminsRouteImport
-      parentRoute: typeof ShellRoute
-    }
-    '/_shell/change-password': {
-      id: '/_shell/change-password'
-      path: '/change-password'
-      fullPath: '/change-password'
-      preLoaderRoute: typeof ShellChangePasswordRouteImport
       parentRoute: typeof ShellRoute
     }
   }
