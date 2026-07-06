@@ -7,6 +7,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api import (
+    auth as auth_api,
     chat,
     chats,
     dashboard,
@@ -18,6 +19,7 @@ from app.api import (
 from app.core.config import get_settings
 from app.core.logging import get_logger, setup_logging
 from app.db import mongo_available
+from app.services.auth_service import bootstrap_super_admin
 
 setup_logging()
 log = get_logger(__name__)
@@ -25,10 +27,10 @@ settings = get_settings()
 
 app = FastAPI(
     title="College AI Assistant API",
-    version="1.1.0",
+    version="1.2.0",
     description=(
         "Production RAG assistant grounded in college documents. "
-        "Metadata & chat history: MongoDB Atlas. Embeddings: ChromaDB. LLM: Gemini."
+        "Auth: JWT + RBAC. Metadata & chats: MongoDB. Embeddings: ChromaDB. LLM: Gemini."
     ),
 )
 
@@ -41,6 +43,7 @@ app.add_middleware(
 )
 
 app.include_router(health.router, tags=["health"])
+app.include_router(auth_api.router)
 app.include_router(status_api.router, tags=["status"])
 app.include_router(dashboard.router, tags=["dashboard"])
 app.include_router(documents.router, tags=["documents"])
@@ -58,8 +61,11 @@ def _startup_diagnostics() -> None:
         log.warning("MongoDB: NOT CONNECTED — %s", err)
     if not settings.gemini_api_key:
         log.warning("GEMINI_API_KEY missing — /chat will return 503 until configured.")
+    if not settings.jwt_secret:
+        log.warning("JWT_SECRET missing — /auth/login will return 503 until configured.")
+    bootstrap_super_admin()
 
 
 @app.get("/")
 def root() -> dict:
-    return {"name": "College AI Assistant API", "version": "1.1.0", "docs": "/docs"}
+    return {"name": "College AI Assistant API", "version": "1.2.0", "docs": "/docs"}

@@ -31,6 +31,16 @@ class Settings(BaseSettings):
     mongodb_uri: str = ""
     mongodb_db: str = "college_ai"
 
+    # Auth
+    jwt_secret: str = ""
+    jwt_expire_minutes: int = 720
+    jwt_algorithm: str = "HS256"
+
+    # Super admin bootstrap
+    super_admin_name: str = ""
+    super_admin_email: str = ""
+    super_admin_password: str = ""
+
     class Config:
         env_file = ".env"
         env_file_encoding = "utf-8"
