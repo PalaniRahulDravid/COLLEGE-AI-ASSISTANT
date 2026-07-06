@@ -19,6 +19,7 @@ import { Route as ShellDocumentsRouteImport } from './routes/_shell.documents'
 import { Route as ShellDashboardRouteImport } from './routes/_shell.dashboard'
 import { Route as ShellChatRouteImport } from './routes/_shell.chat'
 import { Route as ShellAnalyticsRouteImport } from './routes/_shell.analytics'
+import { Route as ShellAdminsRouteImport } from './routes/_shell.admins'
 
 const UnauthorizedRoute = UnauthorizedRouteImport.update({
   id: '/unauthorized',
@@ -69,11 +70,17 @@ const ShellAnalyticsRoute = ShellAnalyticsRouteImport.update({
   path: '/analytics',
   getParentRoute: () => ShellRoute,
 } as any)
+const ShellAdminsRoute = ShellAdminsRouteImport.update({
+  id: '/admins',
+  path: '/admins',
+  getParentRoute: () => ShellRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/unauthorized': typeof UnauthorizedRoute
+  '/admins': typeof ShellAdminsRoute
   '/analytics': typeof ShellAnalyticsRoute
   '/chat': typeof ShellChatRoute
   '/dashboard': typeof ShellDashboardRoute
@@ -85,6 +92,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/unauthorized': typeof UnauthorizedRoute
+  '/admins': typeof ShellAdminsRoute
   '/analytics': typeof ShellAnalyticsRoute
   '/chat': typeof ShellChatRoute
   '/dashboard': typeof ShellDashboardRoute
@@ -98,6 +106,7 @@ export interface FileRoutesById {
   '/_shell': typeof ShellRouteWithChildren
   '/login': typeof LoginRoute
   '/unauthorized': typeof UnauthorizedRoute
+  '/_shell/admins': typeof ShellAdminsRoute
   '/_shell/analytics': typeof ShellAnalyticsRoute
   '/_shell/chat': typeof ShellChatRoute
   '/_shell/dashboard': typeof ShellDashboardRoute
@@ -111,6 +120,7 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/unauthorized'
+    | '/admins'
     | '/analytics'
     | '/chat'
     | '/dashboard'
@@ -122,6 +132,7 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/unauthorized'
+    | '/admins'
     | '/analytics'
     | '/chat'
     | '/dashboard'
@@ -134,6 +145,7 @@ export interface FileRouteTypes {
     | '/_shell'
     | '/login'
     | '/unauthorized'
+    | '/_shell/admins'
     | '/_shell/analytics'
     | '/_shell/chat'
     | '/_shell/dashboard'
@@ -221,10 +233,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShellAnalyticsRouteImport
       parentRoute: typeof ShellRoute
     }
+    '/_shell/admins': {
+      id: '/_shell/admins'
+      path: '/admins'
+      fullPath: '/admins'
+      preLoaderRoute: typeof ShellAdminsRouteImport
+      parentRoute: typeof ShellRoute
+    }
   }
 }
 
 interface ShellRouteChildren {
+  ShellAdminsRoute: typeof ShellAdminsRoute
   ShellAnalyticsRoute: typeof ShellAnalyticsRoute
   ShellChatRoute: typeof ShellChatRoute
   ShellDashboardRoute: typeof ShellDashboardRoute
@@ -234,6 +254,7 @@ interface ShellRouteChildren {
 }
 
 const ShellRouteChildren: ShellRouteChildren = {
+  ShellAdminsRoute: ShellAdminsRoute,
   ShellAnalyticsRoute: ShellAnalyticsRoute,
   ShellChatRoute: ShellChatRoute,
   ShellDashboardRoute: ShellDashboardRoute,
