@@ -171,6 +171,15 @@ export const api = {
   status: () => request<StatusResponse>("/status"),
   dashboard: () => request<DashboardResponse>("/dashboard"),
 
+  // Auth
+  login: (email: string, password: string) =>
+    request<LoginResponse>("/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ email, password }),
+    }),
+  logout: () => request<{ status: string }>("/auth/logout", { method: "POST" }),
+  me: () => request<AuthUser>("/auth/me"),
+
   // Documents
   documents: () => request<{ documents: DocumentInfo[] }>("/documents"),
   deleteDocument: (name: string) =>
@@ -181,7 +190,9 @@ export const api = {
   upload: (files: File[]) => {
     const form = new FormData();
     files.forEach((f) => form.append("files", f));
-    return fetch(`${BASE_URL}/upload`, { method: "POST", body: form }).then(async (r) => {
+    const headers: Record<string, string> = {};
+    if (authToken) headers["Authorization"] = `Bearer ${authToken}`;
+    return fetch(`${BASE_URL}/upload`, { method: "POST", body: form, headers }).then(async (r) => {
       if (!r.ok) throw new Error(`Upload failed: ${r.status}`);
       return (await r.json()) as { uploaded: UploadResult[] };
     });
