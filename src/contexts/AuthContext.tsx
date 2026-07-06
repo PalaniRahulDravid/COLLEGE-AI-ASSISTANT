@@ -99,6 +99,8 @@ export function defaultRouteForRole(role: Role | string | undefined): string {
 
 export function canAccessRoute(role: Role | string | undefined, path: string): boolean {
   if (!role) return false;
+  if (path.startsWith("/change-password")) return true;
+  if (path.startsWith("/admins")) return role === "SUPER_ADMIN";
   if (role === "SUPER_ADMIN" || role === "ADMIN") return true;
   // STUDENT
   return path.startsWith("/chat") || path.startsWith("/profile");
