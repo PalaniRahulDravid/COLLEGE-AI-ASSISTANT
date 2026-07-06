@@ -9,6 +9,7 @@ from app.middleware.auth import require_admin, require_any_authenticated
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api import (
+    admins as admins_api,
     auth as auth_api,
     chat,
     chats,
@@ -18,6 +19,7 @@ from app.api import (
     settings as settings_api,
     status as status_api,
 )
+from app.middleware.auth import require_super_admin
 from app.core.config import get_settings
 from app.core.logging import get_logger, setup_logging
 from app.db import mongo_available
