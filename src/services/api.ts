@@ -47,7 +47,10 @@ export interface AuthUser {
   email: string;
   role: "SUPER_ADMIN" | "ADMIN" | "STUDENT" | string;
   department: string;
+  designation?: string;
+  phone?: string;
   isActive: boolean;
+  mustChangePassword?: boolean;
 }
 
 export interface LoginResponse {
@@ -55,6 +58,53 @@ export interface LoginResponse {
   tokenType: string;
   expiresInMinutes: number;
   user: AuthUser;
+  mustChangePassword: boolean;
+}
+
+// ── Admin management ─────────────────────────────────────────────────────
+export type AdminStatus = "ACTIVE" | "INACTIVE" | "DISABLED";
+
+export interface AdminRecord {
+  userId: string;
+  name: string;
+  email: string;
+  role: "SUPER_ADMIN" | "ADMIN";
+  department: string;
+  designation: string;
+  phone: string;
+  status: AdminStatus;
+  isActive: boolean;
+  mustChangePassword: boolean;
+  lastLogin: string | null;
+  createdAt: string | null;
+  updatedAt: string | null;
+  createdBy: string | null;
+}
+
+export interface CreateAdminPayload {
+  name: string;
+  email: string;
+  department: string;
+  designation: string;
+  phone: string;
+}
+
+export interface CreateAdminResponse {
+  admin: AdminRecord;
+  temporaryPassword: string;
+  emailSent: boolean;
+}
+
+export interface AdminActivityEvent {
+  eventId: string;
+  action: string;
+  actorUserId: string | null;
+  actorEmail: string | null;
+  targetUserId: string | null;
+  targetEmail: string | null;
+  ip: string;
+  metadata: Record<string, unknown>;
+  timestamp: string;
 }
 
 // ── Types ────────────────────────────────────────────────────────────────
@@ -179,6 +229,21 @@ export const api = {
     }),
   logout: () => request<{ status: string }>("/auth/logout", { method: "POST" }),
   me: () => request<AuthUser>("/auth/me"),
+  changePassword: (currentPassword: string, newPassword: string, confirmPassword: string) =>
+    request<{ status: string }>("/auth/change-password", {
+      method: "POST",
+      body: JSON.stringify({ currentPassword, newPassword, confirmPassword }),
+    }),
+  forgotPassword: (email: string) =>
+    request<{ status: string }>("/auth/forgot-password", {
+      method: "POST",
+      body: JSON.stringify({ email }),
+    }),
+  resetPassword: (token: string, newPassword: string, confirmPassword: string) =>
+    request<{ status: string }>("/auth/reset-password", {
+      method: "POST",
+      body: JSON.stringify({ token, newPassword, confirmPassword }),
+    }),
 
   // Documents
   documents: () => request<{ documents: DocumentInfo[] }>("/documents"),
@@ -227,4 +292,32 @@ export const api = {
       method: "PUT",
       body: JSON.stringify(patch),
     }),
+
+  // Admin management (SUPER_ADMIN only)
+  listAdmins: () => request<AdminRecord[]>("/admins"),
+  createAdmin: (payload: CreateAdminPayload) =>
+    request<CreateAdminResponse>("/admins", { method: "POST", body: JSON.stringify(payload) }),
+  updateAdmin: (userId: string, patch: Partial<CreateAdminPayload>) =>
+    request<AdminRecord>(`/admins/${userId}`, { method: "PATCH", body: JSON.stringify(patch) }),
+  setAdminStatus: (userId: string, status: AdminStatus) =>
+    request<AdminRecord>(`/admins/${userId}/status`, {
+      method: "PATCH",
+      body: JSON.stringify({ status }),
+    }),
+  resetAdminPassword: (userId: string) =>
+    request<{ temporaryPassword: string; emailSent: boolean }>(
+      `/admins/${userId}/reset-password`,
+      { method: "POST" },
+    ),
+  deleteAdmin: (userId: string) =>
+    fetch(`${BASE_URL}/admins/${userId}`, {
+      method: "DELETE",
+      headers: authToken ? { Authorization: `Bearer ${authToken}` } : {},
+    }).then((r) => {
+      if (!r.ok && r.status !== 204) throw new Error(`Delete failed: ${r.status}`);
+    }),
+  adminActivity: (userId: string) =>
+    request<{ events: AdminActivityEvent[] }>(`/admins/${userId}/activity`),
+  recentAdminActivity: () =>
+    request<{ events: AdminActivityEvent[] }>("/admins/-/activity/recent"),
 };

@@ -9,6 +9,7 @@ from app.middleware.auth import require_admin, require_any_authenticated
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api import (
+    admins as admins_api,
     auth as auth_api,
     chat,
     chats,
@@ -18,6 +19,7 @@ from app.api import (
     settings as settings_api,
     status as status_api,
 )
+from app.middleware.auth import require_super_admin
 from app.core.config import get_settings
 from app.core.logging import get_logger, setup_logging
 from app.db import mongo_available
@@ -55,6 +57,7 @@ app.include_router(documents.router, tags=["documents"], dependencies=_admin_dep
 app.include_router(settings_api.router, tags=["settings"], dependencies=_admin_dep)
 app.include_router(chat.router, tags=["chat"], dependencies=_auth_dep)
 app.include_router(chats.router, dependencies=_auth_dep)
+app.include_router(admins_api.router, dependencies=[Depends(require_super_admin)])
 
 
 @app.on_event("startup")

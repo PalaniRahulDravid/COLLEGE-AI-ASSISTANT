@@ -41,6 +41,13 @@ class Settings(BaseSettings):
     super_admin_email: str = ""
     super_admin_password: str = ""
 
+    # SMTP (placeholders — email delivery not yet wired)
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_username: str = ""
+    smtp_password: str = ""
+    email_from: str = ""
+
     class Config:
         env_file = ".env"
         env_file_encoding = "utf-8"

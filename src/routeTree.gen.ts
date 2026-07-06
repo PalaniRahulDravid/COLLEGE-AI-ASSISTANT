@@ -18,7 +18,9 @@ import { Route as ShellKnowledgeRouteImport } from './routes/_shell.knowledge'
 import { Route as ShellDocumentsRouteImport } from './routes/_shell.documents'
 import { Route as ShellDashboardRouteImport } from './routes/_shell.dashboard'
 import { Route as ShellChatRouteImport } from './routes/_shell.chat'
+import { Route as ShellChangePasswordRouteImport } from './routes/_shell.change-password'
 import { Route as ShellAnalyticsRouteImport } from './routes/_shell.analytics'
+import { Route as ShellAdminsRouteImport } from './routes/_shell.admins'
 
 const UnauthorizedRoute = UnauthorizedRouteImport.update({
   id: '/unauthorized',
@@ -64,9 +66,19 @@ const ShellChatRoute = ShellChatRouteImport.update({
   path: '/chat',
   getParentRoute: () => ShellRoute,
 } as any)
+const ShellChangePasswordRoute = ShellChangePasswordRouteImport.update({
+  id: '/change-password',
+  path: '/change-password',
+  getParentRoute: () => ShellRoute,
+} as any)
 const ShellAnalyticsRoute = ShellAnalyticsRouteImport.update({
   id: '/analytics',
   path: '/analytics',
+  getParentRoute: () => ShellRoute,
+} as any)
+const ShellAdminsRoute = ShellAdminsRouteImport.update({
+  id: '/admins',
+  path: '/admins',
   getParentRoute: () => ShellRoute,
 } as any)
 
@@ -74,7 +86,9 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/unauthorized': typeof UnauthorizedRoute
+  '/admins': typeof ShellAdminsRoute
   '/analytics': typeof ShellAnalyticsRoute
+  '/change-password': typeof ShellChangePasswordRoute
   '/chat': typeof ShellChatRoute
   '/dashboard': typeof ShellDashboardRoute
   '/documents': typeof ShellDocumentsRoute
@@ -85,7 +99,9 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/unauthorized': typeof UnauthorizedRoute
+  '/admins': typeof ShellAdminsRoute
   '/analytics': typeof ShellAnalyticsRoute
+  '/change-password': typeof ShellChangePasswordRoute
   '/chat': typeof ShellChatRoute
   '/dashboard': typeof ShellDashboardRoute
   '/documents': typeof ShellDocumentsRoute
@@ -98,7 +114,9 @@ export interface FileRoutesById {
   '/_shell': typeof ShellRouteWithChildren
   '/login': typeof LoginRoute
   '/unauthorized': typeof UnauthorizedRoute
+  '/_shell/admins': typeof ShellAdminsRoute
   '/_shell/analytics': typeof ShellAnalyticsRoute
+  '/_shell/change-password': typeof ShellChangePasswordRoute
   '/_shell/chat': typeof ShellChatRoute
   '/_shell/dashboard': typeof ShellDashboardRoute
   '/_shell/documents': typeof ShellDocumentsRoute
@@ -111,7 +129,9 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/unauthorized'
+    | '/admins'
     | '/analytics'
+    | '/change-password'
     | '/chat'
     | '/dashboard'
     | '/documents'
@@ -122,7 +142,9 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/unauthorized'
+    | '/admins'
     | '/analytics'
+    | '/change-password'
     | '/chat'
     | '/dashboard'
     | '/documents'
@@ -134,7 +156,9 @@ export interface FileRouteTypes {
     | '/_shell'
     | '/login'
     | '/unauthorized'
+    | '/_shell/admins'
     | '/_shell/analytics'
+    | '/_shell/change-password'
     | '/_shell/chat'
     | '/_shell/dashboard'
     | '/_shell/documents'
@@ -214,6 +238,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShellChatRouteImport
       parentRoute: typeof ShellRoute
     }
+    '/_shell/change-password': {
+      id: '/_shell/change-password'
+      path: '/change-password'
+      fullPath: '/change-password'
+      preLoaderRoute: typeof ShellChangePasswordRouteImport
+      parentRoute: typeof ShellRoute
+    }
     '/_shell/analytics': {
       id: '/_shell/analytics'
       path: '/analytics'
@@ -221,11 +252,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShellAnalyticsRouteImport
       parentRoute: typeof ShellRoute
     }
+    '/_shell/admins': {
+      id: '/_shell/admins'
+      path: '/admins'
+      fullPath: '/admins'
+      preLoaderRoute: typeof ShellAdminsRouteImport
+      parentRoute: typeof ShellRoute
+    }
   }
 }
 
 interface ShellRouteChildren {
+  ShellAdminsRoute: typeof ShellAdminsRoute
   ShellAnalyticsRoute: typeof ShellAnalyticsRoute
+  ShellChangePasswordRoute: typeof ShellChangePasswordRoute
   ShellChatRoute: typeof ShellChatRoute
   ShellDashboardRoute: typeof ShellDashboardRoute
   ShellDocumentsRoute: typeof ShellDocumentsRoute
@@ -234,7 +274,9 @@ interface ShellRouteChildren {
 }
 
 const ShellRouteChildren: ShellRouteChildren = {
+  ShellAdminsRoute: ShellAdminsRoute,
   ShellAnalyticsRoute: ShellAnalyticsRoute,
+  ShellChangePasswordRoute: ShellChangePasswordRoute,
   ShellChatRoute: ShellChatRoute,
   ShellDashboardRoute: ShellDashboardRoute,
   ShellDocumentsRoute: ShellDocumentsRoute,
