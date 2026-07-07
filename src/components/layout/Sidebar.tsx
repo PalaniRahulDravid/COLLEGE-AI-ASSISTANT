@@ -9,6 +9,7 @@ import {
   ChevronsLeft,
   Sparkles,
   ShieldCheck,
+  GraduationCap,
 } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
@@ -21,6 +22,7 @@ const allItems = [
   { to: "/knowledge", label: "Knowledge Base", icon: Library, roles: ["SUPER_ADMIN", "ADMIN"] },
   { to: "/documents", label: "Documents", icon: FileStack, roles: ["SUPER_ADMIN", "ADMIN"] },
   { to: "/analytics", label: "Analytics", icon: BarChart3, roles: ["SUPER_ADMIN", "ADMIN"] },
+  { to: "/students", label: "Student Management", icon: GraduationCap, roles: ["SUPER_ADMIN", "ADMIN"] },
   { to: "/admins", label: "Admin Management", icon: ShieldCheck, roles: ["SUPER_ADMIN"] },
   { to: "/settings", label: "Settings", icon: Settings, roles: ["SUPER_ADMIN", "ADMIN"] },
 ] as const;
