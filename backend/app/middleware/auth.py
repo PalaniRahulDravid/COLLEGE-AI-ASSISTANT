@@ -39,8 +39,24 @@ def get_current_user(authorization: str | None = Header(default=None)) -> dict[s
     if not user_id:
         raise _unauthorized("Invalid token payload")
 
+    role = payload.get("role")
     try:
         user = users_repo.get_by_id(user_id)
+        if not user and role == ROLE_STUDENT:
+            from app.repositories import students as students_repo
+            s = students_repo.get_by_id(user_id)
+            if s:
+                user = {
+                    "userId": s["studentId"],
+                    "name": s.get("fullName", ""),
+                    "email": s.get("email", ""),
+                    "role": ROLE_STUDENT,
+                    "department": s.get("department", ""),
+                    "designation": "",
+                    "phone": s.get("phone", ""),
+                    "isActive": s.get("status") == "ACTIVE",
+                    "mustChangePassword": bool(s.get("mustChangePassword", False)),
+                }
     except MongoUnavailable:
         raise HTTPException(status_code=503, detail="Auth store unavailable")
 
