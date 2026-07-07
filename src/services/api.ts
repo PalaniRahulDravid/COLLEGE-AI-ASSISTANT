@@ -320,4 +320,136 @@ export const api = {
     request<{ events: AdminActivityEvent[] }>(`/admins/${userId}/activity`),
   recentAdminActivity: () =>
     request<{ events: AdminActivityEvent[] }>("/admins/-/activity/recent"),
+
+  // Students (ADMIN + SUPER_ADMIN)
+  listStudents: (params: Record<string, string | number | boolean> = {}) => {
+    const q = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== "") q.set(k, String(v));
+    });
+    const qs = q.toString();
+    return request<{
+      items: StudentRecord[];
+      total: number;
+      facets: { department: string[]; branch: string[]; year: string[]; section: string[] };
+    }>(`/students${qs ? `?${qs}` : ""}`);
+  },
+  getStudent: (id: string) => request<StudentRecord>(`/students/${id}`),
+  createStudent: (payload: StudentPayload) =>
+    request<StudentRecord>("/students", { method: "POST", body: JSON.stringify(payload) }),
+  updateStudent: (id: string, patch: Partial<StudentPayload>) =>
+    request<StudentRecord>(`/students/${id}`, { method: "PUT", body: JSON.stringify(patch) }),
+  setStudentStatus: (id: string, status: StudentStatus) =>
+    request<StudentRecord>(`/students/${id}/status`, {
+      method: "PATCH",
+      body: JSON.stringify({ status }),
+    }),
+  deleteStudent: (id: string) =>
+    request<StudentRecord>(`/students/${id}`, { method: "DELETE" }),
+  resetStudentPassword: (id: string) =>
+    request<{ studentId: string; defaultPassword: string }>(
+      `/students/${id}/reset-password`,
+      { method: "POST" },
+    ),
+  previewStudentImport: (file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    const headers: Record<string, string> = {};
+    if (authToken) headers["Authorization"] = `Bearer ${authToken}`;
+    return fetch(`${BASE_URL}/students/bulk-import/preview`, {
+      method: "POST",
+      body: form,
+      headers,
+    }).then(async (r) => {
+      if (!r.ok) {
+        const t = await r.text().catch(() => "");
+        throw new Error(t || `Preview failed: ${r.status}`);
+      }
+      return (await r.json()) as StudentImportPreview;
+    });
+  },
+  bulkImportStudents: (rows: Record<string, unknown>[]) =>
+    request<{
+      imported: StudentRecord[];
+      skipped: { data: Record<string, unknown>; reason: string }[];
+      counts: { imported: number; skipped: number };
+    }>("/students/bulk-import", { method: "POST", body: JSON.stringify({ rows }) }),
+  exportStudents: (body: { ids?: string[]; filters?: Record<string, unknown> }) => {
+    const headers: Record<string, string> = { "Content-Type": "application/json" };
+    if (authToken) headers["Authorization"] = `Bearer ${authToken}`;
+    return fetch(`${BASE_URL}/students/export`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(body),
+    }).then(async (r) => {
+      if (!r.ok) throw new Error(`Export failed: ${r.status}`);
+      return await r.blob();
+    });
+  },
+  studentTemplate: () => {
+    const headers: Record<string, string> = {};
+    if (authToken) headers["Authorization"] = `Bearer ${authToken}`;
+    return fetch(`${BASE_URL}/students/template`, { headers }).then(async (r) => {
+      if (!r.ok) throw new Error(`Template download failed: ${r.status}`);
+      return await r.blob();
+    });
+  },
 };
+
+// ── Student types ────────────────────────────────────────────────────────
+export type StudentStatus = "ACTIVE" | "INACTIVE" | "DISABLED" | "DELETED";
+
+export interface StudentRecord {
+  studentId: string;
+  rollNumber: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  department: string;
+  branch: string;
+  year: string;
+  section: string;
+  gender: string;
+  status: StudentStatus;
+  mustChangePassword: boolean;
+  createdBy: string | null;
+  createdAt: string | null;
+  updatedAt: string | null;
+  lastLogin: string | null;
+}
+
+export interface StudentPayload {
+  rollNumber: string;
+  fullName: string;
+  email: string;
+  phone?: string;
+  department?: string;
+  branch?: string;
+  year?: string;
+  section?: string;
+  gender?: string;
+  status?: StudentStatus;
+}
+
+export interface StudentImportRow {
+  row?: number;
+  rollNumber?: string;
+  fullName?: string;
+  email?: string;
+  phone?: string;
+  department?: string;
+  branch?: string;
+  year?: string;
+  section?: string;
+  gender?: string;
+  status?: string;
+}
+
+export interface StudentImportPreview {
+  columns: string[];
+  totalRows: number;
+  toImport: StudentImportRow[];
+  duplicatesInFile: { row: number; data: StudentImportRow; reason: string }[];
+  existingInDb: { row: number; data: StudentImportRow; reason: string }[];
+  invalidRows: { row: number; data: StudentImportRow; errors: string[] }[];
+}
