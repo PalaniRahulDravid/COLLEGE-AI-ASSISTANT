@@ -59,6 +59,7 @@ app.include_router(settings_api.router, tags=["settings"], dependencies=_admin_d
 app.include_router(chat.router, tags=["chat"], dependencies=_auth_dep)
 app.include_router(chats.router, dependencies=_auth_dep)
 app.include_router(admins_api.router, dependencies=[Depends(require_super_admin)])
+app.include_router(students_api.router, dependencies=_admin_dep)
 
 
 @app.on_event("startup")
