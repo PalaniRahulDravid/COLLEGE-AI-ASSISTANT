@@ -18,6 +18,7 @@ from app.api import (
     health,
     settings as settings_api,
     status as status_api,
+    students as students_api,
 )
 from app.middleware.auth import require_super_admin
 from app.core.config import get_settings
