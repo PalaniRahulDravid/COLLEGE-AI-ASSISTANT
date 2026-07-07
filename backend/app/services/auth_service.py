@@ -22,21 +22,44 @@ class AuthError(Exception):
 
 
 def authenticate(email: str, password: str) -> tuple[str, dict[str, Any]]:
-    """Verify credentials and return (access_token, safe_user_doc)."""
+    """Verify credentials against admins/super-admins, then students. Returns (token, safe_user)."""
     if not email or not password:
         raise AuthError("Email and password are required")
 
     user = users_repo.get_by_email(email)
-    if not user:
+    if user:
+        if not user.get("isActive", True):
+            raise AuthError("Account is disabled")
+        if not verify_password(password, user.get("passwordHash", "")):
+            raise AuthError("Invalid email or password")
+        users_repo.update_last_login(user["userId"])
+        token = create_access_token(subject=user["userId"], role=user["role"])
+        safe = {k: v for k, v in user.items() if k not in {"_id", "passwordHash"}}
+        return token, safe
+
+    # Fallback: students
+    from app.repositories import students as students_repo
+    student = students_repo.get_by_email(email)
+    if not student:
         raise AuthError("Invalid email or password")
-    if not user.get("isActive", True):
+    if student.get("status") not in {"ACTIVE"}:
         raise AuthError("Account is disabled")
-    if not verify_password(password, user.get("passwordHash", "")):
+    if not verify_password(password, student.get("passwordHash", "")):
         raise AuthError("Invalid email or password")
 
-    users_repo.update_last_login(user["userId"])
-    token = create_access_token(subject=user["userId"], role=user["role"])
-    safe = {k: v for k, v in user.items() if k not in {"_id", "passwordHash"}}
+    students_repo.update_last_login(student["studentId"])
+    token = create_access_token(subject=student["studentId"], role=ROLE_STUDENT)
+    safe = {
+        "userId": student["studentId"],
+        "name": student.get("fullName", ""),
+        "email": student.get("email", ""),
+        "role": ROLE_STUDENT,
+        "department": student.get("department", ""),
+        "designation": "",
+        "phone": student.get("phone", ""),
+        "isActive": True,
+        "mustChangePassword": bool(student.get("mustChangePassword", False)),
+    }
     return token, safe
 
 

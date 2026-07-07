@@ -219,6 +219,12 @@ def change_own_password(
     actor_ip: str | None = None,
 ) -> None:
     raw = users_repo.get_raw_by_id(user_id)
+    is_student = False
+    if not raw:
+        # Fallback to students collection
+        from app.repositories import students as students_repo
+        raw = students_repo.get_raw_by_id(user_id)
+        is_student = True
     if not raw:
         raise AdminServiceError("User not found.", 404)
     if not verify_password(current_password, raw.get("passwordHash", "")):
@@ -229,16 +235,25 @@ def change_own_password(
         raise AdminServiceError(str(e), 422)
     if verify_password(new_password, raw.get("passwordHash", "")):
         raise AdminServiceError("New password must differ from the current password.", 422)
-    users_repo.set_password(user_id, hash_password(new_password), must_change=False)
+
+    new_hash = hash_password(new_password)
+    if is_student:
+        from app.repositories import students as students_repo
+        students_repo.set_password(user_id, new_hash, must_change=False)
+        actor_email = raw.get("email")
+    else:
+        users_repo.set_password(user_id, new_hash, must_change=False)
+        actor_email = raw.get("email")
+
     audit.log_action(
         action=audit.ACTION_PASSWORD_CHANGED,
         actor_user_id=user_id,
-        actor_email=raw.get("email"),
+        actor_email=actor_email,
         target_user_id=user_id,
-        target_email=raw.get("email"),
+        target_email=actor_email,
         ip=actor_ip,
     )
-    email_service.send_password_changed_notice(to_email=raw.get("email", ""))
+    email_service.send_password_changed_notice(to_email=actor_email or "")
 
 
 # ─── Forgot / reset flow (placeholders — no email yet) ──────────────────

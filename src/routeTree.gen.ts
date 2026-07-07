@@ -13,6 +13,7 @@ import { Route as UnauthorizedRouteImport } from './routes/unauthorized'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as ShellRouteImport } from './routes/_shell'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ShellStudentsRouteImport } from './routes/_shell.students'
 import { Route as ShellSettingsRouteImport } from './routes/_shell.settings'
 import { Route as ShellKnowledgeRouteImport } from './routes/_shell.knowledge'
 import { Route as ShellDocumentsRouteImport } from './routes/_shell.documents'
@@ -40,6 +41,11 @@ const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
+} as any)
+const ShellStudentsRoute = ShellStudentsRouteImport.update({
+  id: '/students',
+  path: '/students',
+  getParentRoute: () => ShellRoute,
 } as any)
 const ShellSettingsRoute = ShellSettingsRouteImport.update({
   id: '/settings',
@@ -94,6 +100,7 @@ export interface FileRoutesByFullPath {
   '/documents': typeof ShellDocumentsRoute
   '/knowledge': typeof ShellKnowledgeRoute
   '/settings': typeof ShellSettingsRoute
+  '/students': typeof ShellStudentsRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -107,6 +114,7 @@ export interface FileRoutesByTo {
   '/documents': typeof ShellDocumentsRoute
   '/knowledge': typeof ShellKnowledgeRoute
   '/settings': typeof ShellSettingsRoute
+  '/students': typeof ShellStudentsRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -122,6 +130,7 @@ export interface FileRoutesById {
   '/_shell/documents': typeof ShellDocumentsRoute
   '/_shell/knowledge': typeof ShellKnowledgeRoute
   '/_shell/settings': typeof ShellSettingsRoute
+  '/_shell/students': typeof ShellStudentsRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -137,6 +146,7 @@ export interface FileRouteTypes {
     | '/documents'
     | '/knowledge'
     | '/settings'
+    | '/students'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -150,6 +160,7 @@ export interface FileRouteTypes {
     | '/documents'
     | '/knowledge'
     | '/settings'
+    | '/students'
   id:
     | '__root__'
     | '/'
@@ -164,6 +175,7 @@ export interface FileRouteTypes {
     | '/_shell/documents'
     | '/_shell/knowledge'
     | '/_shell/settings'
+    | '/_shell/students'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -202,6 +214,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_shell/students': {
+      id: '/_shell/students'
+      path: '/students'
+      fullPath: '/students'
+      preLoaderRoute: typeof ShellStudentsRouteImport
+      parentRoute: typeof ShellRoute
     }
     '/_shell/settings': {
       id: '/_shell/settings'
@@ -271,6 +290,7 @@ interface ShellRouteChildren {
   ShellDocumentsRoute: typeof ShellDocumentsRoute
   ShellKnowledgeRoute: typeof ShellKnowledgeRoute
   ShellSettingsRoute: typeof ShellSettingsRoute
+  ShellStudentsRoute: typeof ShellStudentsRoute
 }
 
 const ShellRouteChildren: ShellRouteChildren = {
@@ -282,6 +302,7 @@ const ShellRouteChildren: ShellRouteChildren = {
   ShellDocumentsRoute: ShellDocumentsRoute,
   ShellKnowledgeRoute: ShellKnowledgeRoute,
   ShellSettingsRoute: ShellSettingsRoute,
+  ShellStudentsRoute: ShellStudentsRoute,
 }
 
 const ShellRouteWithChildren = ShellRoute._addFileChildren(ShellRouteChildren)
