@@ -728,7 +728,6 @@ function StudentFormModal({
             ))}
           </select>
         </Field>
-        {/* section removed */}
         <Field label="Status" full>
           <select value={form.status ?? "ACTIVE"} onChange={set("status")} className={inputCls}>
             {STATUS_OPTIONS.map((s) => (
