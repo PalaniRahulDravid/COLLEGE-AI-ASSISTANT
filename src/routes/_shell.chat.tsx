@@ -248,9 +248,15 @@ function ChatPage() {
               <Loader2 className="h-4 w-4 animate-spin" />
             </div>
           ) : sessions.length === 0 ? (
-            <p className="px-3 py-6 text-center text-xs text-muted-foreground">
-              No chats yet. Start a new one.
-            </p>
+            <div className="px-3 py-8 text-center">
+              <p className="text-xs text-muted-foreground">No conversations yet</p>
+              <button
+                onClick={newChat}
+                className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground"
+              >
+                <Plus className="h-3 w-3" /> Create New Chat
+              </button>
+            </div>
           ) : (
             sessions.map((s) => (
               <div

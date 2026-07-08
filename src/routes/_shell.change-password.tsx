@@ -9,7 +9,7 @@ export const Route = createFileRoute("/_shell/change-password")({
   component: ChangePasswordPage,
   head: () => ({
     meta: [
-      { title: "Change Password — College AI" },
+      { title: "Change Password — KIET AI" },
       { name: "description", content: "Change your account password." },
       { name: "robots", content: "noindex" },
     ],

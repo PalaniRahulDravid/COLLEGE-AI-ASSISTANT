@@ -1,9 +1,10 @@
 from pathlib import Path
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
 from app.core.config import get_settings
 from app.db import MongoUnavailable
+from app.middleware.auth import get_current_user
 from app.repositories import analytics as analytics_repo
 from app.repositories import chats as chats_repo
 from app.repositories import documents as docs_repo
@@ -14,9 +15,10 @@ router = APIRouter()
 
 
 @router.get("/dashboard")
-def dashboard() -> dict:
+def dashboard(user: dict = Depends(get_current_user)) -> dict:
     settings = get_settings()
     store = get_vector_store()
+    owner_id = user["userId"]
 
     on_disk = sum(
         1
@@ -30,14 +32,16 @@ def dashboard() -> dict:
     chats_total = 0
     messages_total = 0
     summary: dict = {"chats7d": 0, "uploads7d": 0, "avgRetrievalMs": 0.0, "avgGenerationMs": 0.0}
-    daily = []
+    daily: list[dict] = []
 
     try:
+        # Documents are institution-wide (admin dashboard).
         documents = docs_repo.list_documents()
-        chats_total = chats_repo.count_sessions()
-        messages_total = messages_repo.count_messages()
-        summary = analytics_repo.summarize()
-        daily = analytics_repo.daily_query_volume(7)
+        # Chats/messages/analytics are scoped to the current user.
+        chats_total = chats_repo.count_sessions(owner_id=owner_id)
+        messages_total = messages_repo.count_messages(owner_id=owner_id)
+        summary = analytics_repo.summarize(owner_id=owner_id)
+        daily = analytics_repo.daily_query_volume(7, owner_id=owner_id)
     except MongoUnavailable as e:
         mongo_ok = False
         mongo_error = str(e)

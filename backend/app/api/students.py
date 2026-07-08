@@ -42,7 +42,6 @@ class StudentBody(BaseModel):
     department: str = Field("", max_length=120)
     branch: str = Field("", max_length=120)
     year: str = Field("", max_length=20)
-    section: str = Field("", max_length=20)
     gender: str = Field("", max_length=20)
     status: str = Field("ACTIVE", pattern="^(ACTIVE|INACTIVE|DISABLED|DELETED)$")
 
@@ -55,7 +54,6 @@ class StudentUpdateBody(BaseModel):
     department: str | None = Field(None, max_length=120)
     branch: str | None = Field(None, max_length=120)
     year: str | None = Field(None, max_length=20)
-    section: str | None = Field(None, max_length=20)
     gender: str | None = Field(None, max_length=20)
     status: str | None = Field(None, pattern="^(ACTIVE|INACTIVE|DISABLED|DELETED)$")
 
@@ -82,7 +80,6 @@ def list_students(
     department: str = "",
     branch: str = "",
     year: str = "",
-    section: str = "",
     status: str = "",
     page: int = Query(1, ge=1),
     pageSize: int = Query(25, ge=1, le=200),
@@ -96,7 +93,6 @@ def list_students(
         department=department,
         branch=branch,
         year=year,
-        section=section,
         status=status,
         include_deleted=includeDeleted,
         skip=(page - 1) * pageSize,

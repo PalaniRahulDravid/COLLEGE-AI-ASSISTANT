@@ -6,7 +6,7 @@ export const Route = createFileRoute("/unauthorized")({
   component: UnauthorizedPage,
   head: () => ({
     meta: [
-      { title: "Access denied — College AI Assistant" },
+      { title: "Access denied — KIET AI Assistant" },
       { name: "robots", content: "noindex" },
     ],
   }),

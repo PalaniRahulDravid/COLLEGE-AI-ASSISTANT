@@ -24,7 +24,7 @@ export const Route = createFileRoute("/_shell/admins")({
   component: AdminsPage,
   head: () => ({
     meta: [
-      { title: "Admin Management — College AI" },
+      { title: "Admin Management — KIET AI" },
       { name: "description", content: "Manage administrator accounts, roles and access." },
       { name: "robots", content: "noindex" },
     ],

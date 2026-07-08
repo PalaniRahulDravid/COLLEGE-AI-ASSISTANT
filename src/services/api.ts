@@ -331,7 +331,7 @@ export const api = {
     return request<{
       items: StudentRecord[];
       total: number;
-      facets: { department: string[]; branch: string[]; year: string[]; section: string[] };
+      facets: { department: string[]; branch: string[]; year: string[] };
     }>(`/students${qs ? `?${qs}` : ""}`);
   },
   getStudent: (id: string) => request<StudentRecord>(`/students/${id}`),
@@ -408,7 +408,6 @@ export interface StudentRecord {
   department: string;
   branch: string;
   year: string;
-  section: string;
   gender: string;
   status: StudentStatus;
   mustChangePassword: boolean;
@@ -426,7 +425,6 @@ export interface StudentPayload {
   department?: string;
   branch?: string;
   year?: string;
-  section?: string;
   gender?: string;
   status?: StudentStatus;
 }
@@ -440,7 +438,6 @@ export interface StudentImportRow {
   department?: string;
   branch?: string;
   year?: string;
-  section?: string;
   gender?: string;
   status?: string;
 }

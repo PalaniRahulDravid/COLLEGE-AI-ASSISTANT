@@ -1,4 +1,4 @@
-"""FastAPI entrypoint for the College AI Assistant backend.
+"""FastAPI entrypoint for the KIET AI Assistant backend.
 
 Run locally with:
     uvicorn app.main:app --reload --port 8000
@@ -31,7 +31,7 @@ log = get_logger(__name__)
 settings = get_settings()
 
 app = FastAPI(
-    title="College AI Assistant API",
+    title="KIET AI Assistant API",
     version="1.2.0",
     description=(
         "Production RAG assistant grounded in college documents. "
@@ -67,6 +67,14 @@ def _startup_diagnostics() -> None:
     ok, err = mongo_available()
     if ok:
         log.info("MongoDB: connected (%s)", settings.mongodb_db)
+        # Ensure per-user chat isolation indexes exist (idempotent).
+        try:
+            from app.repositories import chats as _chats_repo
+            from app.repositories import messages as _messages_repo
+            _chats_repo.ensure_indexes()
+            _messages_repo.ensure_indexes()
+        except Exception as e:  # noqa: BLE001
+            log.warning("Chat index bootstrap skipped: %s", e)
     else:
         log.warning("MongoDB: NOT CONNECTED — %s", err)
     if not settings.gemini_api_key:
@@ -78,4 +86,4 @@ def _startup_diagnostics() -> None:
 
 @app.get("/")
 def root() -> dict:
-    return {"name": "College AI Assistant API", "version": "1.2.0", "docs": "/docs"}
+    return {"name": "KIET AI Assistant API", "version": "1.3.0", "docs": "/docs"}

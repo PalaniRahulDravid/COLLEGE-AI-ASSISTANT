@@ -81,7 +81,6 @@ const EMPTY_FORM: StudentPayload = {
   department: "",
   branch: "",
   year: "",
-  section: "",
   gender: "",
   status: "ACTIVE",
 };
@@ -93,15 +92,13 @@ function StudentsPage() {
     department: string[];
     branch: string[];
     year: string[];
-    section: string[];
-  }>({ department: [], branch: [], year: [], section: [] });
+  }>({ department: [], branch: [], year: [] });
   const [loading, setLoading] = useState(true);
 
   const [search, setSearch] = useState("");
   const [department, setDepartment] = useState("");
   const [branch, setBranch] = useState("");
   const [year, setYear] = useState("");
-  const [section, setSection] = useState("");
   const [status, setStatus] = useState<StudentStatus | "">("");
   const [page, setPage] = useState(1);
   const [selection, setSelection] = useState<Set<string>>(new Set());
@@ -115,8 +112,8 @@ function StudentsPage() {
   const [showImport, setShowImport] = useState(false);
 
   const filters = useMemo(
-    () => ({ search, department, branch, year, section, status }),
-    [search, department, branch, year, section, status],
+    () => ({ search, department, branch, year, status }),
+    [search, department, branch, year, status],
   );
 
   const reload = useCallback(async () => {
@@ -127,7 +124,6 @@ function StudentsPage() {
         department,
         branch,
         year,
-        section,
         status,
         page,
         pageSize: PAGE_SIZE,
@@ -142,7 +138,7 @@ function StudentsPage() {
     } finally {
       setLoading(false);
     }
-  }, [search, department, branch, year, section, status, page]);
+  }, [search, department, branch, year, status, page]);
 
   useEffect(() => {
     reload();
@@ -150,7 +146,7 @@ function StudentsPage() {
 
   useEffect(() => {
     setPage(1);
-  }, [search, department, branch, year, section, status]);
+  }, [search, department, branch, year, status]);
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
@@ -325,7 +321,7 @@ function StudentsPage() {
                 <th className="px-3 py-3 text-left">Name</th>
                 <th className="px-3 py-3 text-left">Email</th>
                 <th className="px-3 py-3 text-left">Department / Branch</th>
-                <th className="px-3 py-3 text-left">Year · Sec</th>
+                <th className="px-3 py-3 text-left">Year</th>
                 <th className="px-3 py-3 text-left">Status</th>
                 <th className="px-3 py-3 text-left">Last Login</th>
                 <th className="w-12 px-3 py-3" />
@@ -363,7 +359,7 @@ function StudentsPage() {
                       {r.branch ? ` · ${r.branch}` : ""}
                     </td>
                     <td className="px-3 py-2.5 text-muted-foreground">
-                      {(r.year || "—") + (r.section ? ` · ${r.section}` : "")}
+                      {r.year || "—"}
                     </td>
                     <td className="px-3 py-2.5">
                       <span
@@ -407,7 +403,6 @@ function StudentsPage() {
                                     department: r.department,
                                     branch: r.branch,
                                     year: r.year,
-                                    section: r.section,
                                     gender: r.gender,
                                     status: r.status === "DELETED" ? "ACTIVE" : r.status,
                                   },
@@ -723,9 +718,6 @@ function StudentFormModal({
         </Field>
         <Field label="Year">
           <input value={form.year ?? ""} onChange={set("year")} className={inputCls} />
-        </Field>
-        <Field label="Section">
-          <input value={form.section ?? ""} onChange={set("section")} className={inputCls} />
         </Field>
         <Field label="Status" full>
           <select value={form.status ?? "ACTIVE"} onChange={set("status")} className={inputCls}>
