@@ -112,8 +112,8 @@ function StudentsPage() {
   const [showImport, setShowImport] = useState(false);
 
   const filters = useMemo(
-    () => ({ search, department, branch, year, section, status }),
-    [search, department, branch, year, section, status],
+    () => ({ search, department, branch, year, status }),
+    [search, department, branch, year, status],
   );
 
   const reload = useCallback(async () => {
@@ -124,7 +124,6 @@ function StudentsPage() {
         department,
         branch,
         year,
-        section,
         status,
         page,
         pageSize: PAGE_SIZE,
@@ -139,7 +138,7 @@ function StudentsPage() {
     } finally {
       setLoading(false);
     }
-  }, [search, department, branch, year, section, status, page]);
+  }, [search, department, branch, year, status, page]);
 
   useEffect(() => {
     reload();
@@ -147,7 +146,7 @@ function StudentsPage() {
 
   useEffect(() => {
     setPage(1);
-  }, [search, department, branch, year, section, status]);
+  }, [search, department, branch, year, status]);
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
