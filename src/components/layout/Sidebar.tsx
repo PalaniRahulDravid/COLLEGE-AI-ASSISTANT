@@ -47,7 +47,7 @@ export function Sidebar() {
         </div>
         {!collapsed && (
           <div className="min-w-0">
-            <p className="truncate font-display text-lg leading-none text-sidebar-foreground">College AI</p>
+            <p className="truncate font-display text-lg leading-none text-sidebar-foreground">KIET AI</p>
             <p className="mt-1 truncate font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
               Assistant · v1.0
             </p>

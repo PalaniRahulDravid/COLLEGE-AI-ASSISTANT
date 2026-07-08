@@ -13,8 +13,8 @@ export const Route = createFileRoute("/login")({
   component: LoginPage,
   head: () => ({
     meta: [
-      { title: "Sign in — College AI Assistant" },
-      { name: "description", content: "Sign in to your College AI Assistant workspace." },
+      { title: "Sign in — KIET AI Assistant" },
+      { name: "description", content: "Sign in to your KIET AI Assistant workspace." },
       { name: "robots", content: "noindex" },
     ],
   }),
@@ -56,7 +56,7 @@ function LoginPage() {
           <div className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-brand to-brand-glow text-brand-foreground shadow-lg shadow-brand/20">
             <Sparkles className="h-5 w-5" strokeWidth={2.5} />
           </div>
-          <span className="font-display text-2xl">College AI</span>
+          <span className="font-display text-2xl">KIET AI</span>
         </Link>
 
         <div className="rounded-2xl border border-border bg-surface p-8 shadow-xl">

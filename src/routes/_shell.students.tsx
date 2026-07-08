@@ -728,15 +728,6 @@ function StudentFormModal({
             ))}
           </select>
         </Field>
-        <Field label="Status" full>
-          <select value={form.status ?? "ACTIVE"} onChange={set("status")} className={inputCls}>
-            {STATUS_OPTIONS.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </select>
-        </Field>
         <div className="col-span-2 mt-2 flex items-center justify-between">
           {mode === "create" && (
             <p className="text-xs text-muted-foreground">

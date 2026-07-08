@@ -76,14 +76,14 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "College AI Assistant — RAG-powered knowledge for your campus" },
+      { title: "KIET AI Assistant — RAG-powered knowledge for your campus" },
       {
         name: "description",
         content:
           "An enterprise-grade AI assistant that answers questions exclusively from your college's uploaded documents. Powered by retrieval-augmented generation.",
       },
-      { name: "author", content: "College AI" },
-      { property: "og:title", content: "College AI Assistant" },
+      { name: "author", content: "KIET AI" },
+      { property: "og:title", content: "KIET AI Assistant" },
       {
         property: "og:description",
         content: "RAG-powered AI assistant grounded in your college's own documents.",

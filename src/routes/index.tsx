@@ -39,7 +39,7 @@ function HomePage() {
             <div className="grid h-8 w-8 place-items-center rounded-lg bg-gradient-to-br from-brand to-brand-glow text-brand-foreground">
               <Sparkles className="h-4 w-4" strokeWidth={2.5} />
             </div>
-            <span className="font-display text-xl">College AI</span>
+            <span className="font-display text-xl">KIET AI</span>
           </Link>
           <nav className="hidden items-center gap-8 text-sm text-muted-foreground md:flex">
             <a href="#features" className="hover:text-foreground">Features</a>
@@ -73,7 +73,7 @@ function HomePage() {
             your college's documents.
           </h1>
           <p className="mx-auto mt-8 max-w-2xl text-lg text-muted-foreground">
-            Upload your handbooks, syllabi, and policy PDFs. College AI grounds every response in
+            Upload your handbooks, syllabi, and policy PDFs. KIET AI grounds every response in
             your own knowledge base — cited, verifiable, and never hallucinated.
           </p>
           <div className="mt-10 flex flex-wrap items-center justify-center gap-3">
@@ -274,10 +274,10 @@ function HomePage() {
             <div className="grid h-7 w-7 place-items-center rounded-md bg-gradient-to-br from-brand to-brand-glow text-brand-foreground">
               <Sparkles className="h-3.5 w-3.5" strokeWidth={2.5} />
             </div>
-            <span className="font-display text-lg">College AI</span>
+            <span className="font-display text-lg">KIET AI</span>
           </div>
           <p className="font-mono text-xs text-muted-foreground">
-            © 2026 College AI · Built for institutional knowledge.
+            © 2026 KIET AI · Built for institutional knowledge.
           </p>
         </div>
       </footer>
