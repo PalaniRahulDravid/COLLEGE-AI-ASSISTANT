@@ -73,7 +73,6 @@ def create_student(
     department: str = "",
     branch: str = "",
     year: str = "",
-    section: str = "",
     gender: str = "",
     status: str = STATUS_ACTIVE,
     password_hash: str,
@@ -92,7 +91,6 @@ def create_student(
         "department": (department or "").strip(),
         "branch": (branch or "").strip(),
         "year": str(year or "").strip(),
-        "section": (section or "").strip(),
         "gender": (gender or "").strip(),
         "status": status,
         "passwordHash": password_hash,
@@ -117,7 +115,6 @@ def update_student(student_id: str, patch: dict[str, Any]) -> dict[str, Any] | N
         "department",
         "branch",
         "year",
-        "section",
         "gender",
         "status",
         "rollNumber",
@@ -180,7 +177,6 @@ def list_students(
     department: str = "",
     branch: str = "",
     year: str = "",
-    section: str = "",
     status: str = "",
     include_deleted: bool = False,
     skip: int = 0,
@@ -200,8 +196,6 @@ def list_students(
         q["branch"] = branch
     if year:
         q["year"] = str(year)
-    if section:
-        q["section"] = section
     if ids is not None:
         q["studentId"] = {"$in": list(ids)}
     if search:
@@ -220,7 +214,7 @@ def list_students(
 def facets() -> dict[str, list[str]]:
     db = get_db()
     out: dict[str, list[str]] = {}
-    for field in ("department", "branch", "year", "section"):
+    for field in ("department", "branch", "year"):
         vals = [v for v in db[COLLECTION].distinct(field) if v]
         vals.sort(key=lambda x: str(x))
         out[field] = [str(v) for v in vals]
