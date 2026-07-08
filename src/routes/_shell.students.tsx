@@ -321,7 +321,7 @@ function StudentsPage() {
                 <th className="px-3 py-3 text-left">Name</th>
                 <th className="px-3 py-3 text-left">Email</th>
                 <th className="px-3 py-3 text-left">Department / Branch</th>
-                <th className="px-3 py-3 text-left">Year · Sec</th>
+                <th className="px-3 py-3 text-left">Year</th>
                 <th className="px-3 py-3 text-left">Status</th>
                 <th className="px-3 py-3 text-left">Last Login</th>
                 <th className="w-12 px-3 py-3" />
@@ -359,7 +359,7 @@ function StudentsPage() {
                       {r.branch ? ` · ${r.branch}` : ""}
                     </td>
                     <td className="px-3 py-2.5 text-muted-foreground">
-                      {(r.year || "—") + (r.section ? ` · ${r.section}` : "")}
+                      {r.year || "—"}
                     </td>
                     <td className="px-3 py-2.5">
                       <span
@@ -403,7 +403,6 @@ function StudentsPage() {
                                     department: r.department,
                                     branch: r.branch,
                                     year: r.year,
-                                    section: r.section,
                                     gender: r.gender,
                                     status: r.status === "DELETED" ? "ACTIVE" : r.status,
                                   },
