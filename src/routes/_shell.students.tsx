@@ -719,9 +719,16 @@ function StudentFormModal({
         <Field label="Year">
           <input value={form.year ?? ""} onChange={set("year")} className={inputCls} />
         </Field>
-        <Field label="Section">
-          <input value={form.section ?? ""} onChange={set("section")} className={inputCls} />
+        <Field label="Status" full>
+          <select value={form.status ?? "ACTIVE"} onChange={set("status")} className={inputCls}>
+            {STATUS_OPTIONS.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </select>
         </Field>
+        {/* section removed */}
         <Field label="Status" full>
           <select value={form.status ?? "ACTIVE"} onChange={set("status")} className={inputCls}>
             {STATUS_OPTIONS.map((s) => (
