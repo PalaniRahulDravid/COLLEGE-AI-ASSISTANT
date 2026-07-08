@@ -81,7 +81,6 @@ const EMPTY_FORM: StudentPayload = {
   department: "",
   branch: "",
   year: "",
-  section: "",
   gender: "",
   status: "ACTIVE",
 };
@@ -93,15 +92,13 @@ function StudentsPage() {
     department: string[];
     branch: string[];
     year: string[];
-    section: string[];
-  }>({ department: [], branch: [], year: [], section: [] });
+  }>({ department: [], branch: [], year: [] });
   const [loading, setLoading] = useState(true);
 
   const [search, setSearch] = useState("");
   const [department, setDepartment] = useState("");
   const [branch, setBranch] = useState("");
   const [year, setYear] = useState("");
-  const [section, setSection] = useState("");
   const [status, setStatus] = useState<StudentStatus | "">("");
   const [page, setPage] = useState(1);
   const [selection, setSelection] = useState<Set<string>>(new Set());
