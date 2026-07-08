@@ -1,9 +1,10 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 
 from app.core.logging import get_logger
 from app.db import MongoUnavailable
+from app.middleware.auth import get_current_user
 from app.repositories import analytics as analytics_repo
 from app.repositories import chats as chats_repo
 from app.repositories import messages as messages_repo
@@ -16,7 +17,7 @@ log = get_logger(__name__)
 
 
 @router.post("/chat", response_model=ChatResponse)
-def chat(payload: ChatRequest) -> ChatResponse:
+def chat(payload: ChatRequest, user: dict = Depends(get_current_user)) -> ChatResponse:
     try:
         result = answer_question(payload.message)
     except GeminiError as e:
@@ -28,17 +29,30 @@ def chat(payload: ChatRequest) -> ChatResponse:
         raise HTTPException(status_code=500, detail=str(e))
 
     citations = [CitationModel(**c.__dict__) for c in result.citations]
+    owner_id = user["userId"]
+    owner_role = user.get("role", "")
 
     # Persist to Mongo when configured — RAG still returns even if Mongo is down.
     chat_id = payload.chat_id
     try:
-        if not chat_id:
-            session = chats_repo.create_session(title=payload.message[:60])
+        if chat_id:
+            existing = chats_repo.get_session(chat_id)
+            if not existing:
+                raise HTTPException(status_code=404, detail="Chat not found")
+            if existing.get("ownerId") != owner_id:
+                raise HTTPException(status_code=403, detail="You do not have access to this chat")
+        else:
+            session = chats_repo.create_session(
+                owner_id=owner_id,
+                owner_role=owner_role,
+                title=payload.message[:60] or "New chat",
+            )
             chat_id = session["chatId"]
 
-        messages_repo.add_message(chat_id, role="user", content=payload.message)
+        messages_repo.add_message(chat_id, owner_id=owner_id, role="user", content=payload.message)
         messages_repo.add_message(
             chat_id,
+            owner_id=owner_id,
             role="assistant",
             content=result.answer,
             citations=[c.model_dump() for c in citations],
@@ -47,6 +61,7 @@ def chat(payload: ChatRequest) -> ChatResponse:
         )
         chats_repo.touch_session(
             chat_id,
+            owner_id,
             last_message=result.answer,
             title=payload.message[:60] if len(payload.message) else None,
         )
@@ -58,7 +73,10 @@ def chat(payload: ChatRequest) -> ChatResponse:
                 "generationMs": result.generation_ms,
                 "citations": len(citations),
             },
+            owner_id=owner_id,
         )
+    except HTTPException:
+        raise
     except MongoUnavailable as e:
         log.warning("Mongo unavailable — chat not persisted: %s", e)
 
