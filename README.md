@@ -1,11 +1,9 @@
-# College AI Assistant
+# KIET AI Assistant
 
 An enterprise-grade RAG assistant that answers questions **exclusively** from your
 college's uploaded documents. Grounded, cited, hallucination-free.
 
-> **Phase 1 (this repo):** production-ready architecture, UI, routing, backend
-> foundation, and placeholder APIs. **Phase 2:** wire up Gemini + Sentence
-> Transformers + ChromaDB.
+Built with FastAPI · Gemini · ChromaDB · MongoDB · React 19 · TanStack Router.
 
 ---
 
@@ -21,8 +19,8 @@ college's uploaded documents. Grounded, cited, hallucination-free.
       Dashboard · Chat · KB              Loaders → Chunker → Embeddings
       Documents · Analytics                     ↓
       Settings · Landing                   ChromaDB (vector store)
-                                                ↓
-                                          Retriever → Gemini → Answer + Cites
+                                                 ↓
+                                           Retriever → Gemini → Answer + Cites
 ```
 
 ## Folder structure
@@ -49,42 +47,81 @@ college's uploaded documents. Grounded, cited, hallucination-free.
 │   │   ├── api/                      # Route handlers (health, dashboard, chat, …)
 │   │   ├── core/config.py            # Settings via pydantic-settings
 │   │   ├── services/
-│   │   │   ├── loaders/              # DOCX / XLSX / PDF ingestion   (phase 2)
-│   │   │   ├── embeddings/           # Sentence-transformers wrapper (phase 2)
-│   │   │   ├── vectordb/             # ChromaDB persistence          (phase 2)
-│   │   │   ├── rag/                  # Retrieval + generation        (phase 2)
-│   │   │   └── prompts/              # System templates              (phase 2)
+│   │   │   ├── loaders/              # DOCX / XLSX / PDF ingestion
+│   │   │   ├── embeddings/           # Sentence-transformers wrapper
+│   │   │   ├── vectordb/             # ChromaDB persistence
+│   │   │   ├── rag/                  # Retrieval + generation pipeline
+│   │   │   └── prompts/              # System prompt templates
 │   │   ├── models/  schemas/  utils/  middleware/
 │   │   └── main.py                   # FastAPI entrypoint
 │   ├── requirements.txt
-│   └── .env.example
+│   └── .env.example                  # ← Copy this to .env and fill your values
 │
-├── .env.example                      # Frontend env
+├── .env.example                      # Frontend env (VITE_API_BASE_URL)
 └── README.md
 ```
+
+## Environment Variables
+
+> **Security notice:** Never commit `.env` files. They are listed in `.gitignore`.
+> Only `.env.example` files (with placeholder values) are tracked by git.
+
+### Backend
+
+```bash
+cd backend
+cp .env.example .env
+# Open .env and fill in your real values (see comments inside the file)
+```
+
+Key variables:
+
+| Variable | Description |
+|---|---|
+| `GEMINI_API_KEY` | Your Google AI Studio API key |
+| `MONGODB_URI` | MongoDB Atlas connection string |
+| `JWT_SECRET` | Random 64-char secret — generate with `python -c "import secrets; print(secrets.token_urlsafe(64))"` |
+| `SUPER_ADMIN_EMAIL` | Bootstrap admin account email |
+| `SUPER_ADMIN_PASSWORD` | Bootstrap admin account password |
+| `GEMINI_MODEL` | Model name (default: `gemini-2.5-flash`) |
+| `EMBEDDING_MODEL` | Embedding model (default: `sentence-transformers/all-MiniLM-L6-v2`) |
+
+See [`backend/.env.example`](backend/.env.example) for the full variable list with descriptions.
+
+### Frontend
+
+```bash
+cp .env.example .env    # only needed if overriding the API base URL
+```
+
+| Variable | Default | Description |
+|---|---|---|
+| `VITE_API_BASE_URL` | `http://localhost:8000` | Backend API base URL |
+
+---
 
 ## Installation
 
 ### Frontend
 
 ```bash
-bun install          # or: npm install / pnpm install
+npm install
 cp .env.example .env
-bun dev              # http://localhost:8080
+npm run dev             # http://localhost:8080
 ```
 
 ### Backend
 
 ```bash
 cd backend
-python -m venv .venv && source .venv/bin/activate
+python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-cp .env.example .env
+cp .env.example .env     # fill in your real values
 uvicorn app.main:app --reload --port 8000
 # Docs: http://localhost:8000/docs
 ```
 
-## API surface (phase 1 — placeholder JSON)
+## API surface
 
 | Method | Path         | Purpose                          |
 | ------ | ------------ | -------------------------------- |
@@ -92,15 +129,9 @@ uvicorn app.main:app --reload --port 8000
 | GET    | `/dashboard` | Aggregate stats                  |
 | GET    | `/documents` | List indexed documents           |
 | POST   | `/upload`    | Upload a document (multipart)    |
-| POST   | `/chat`      | Ask a question (placeholder)     |
+| POST   | `/chat`      | Ask a grounded question          |
 | GET    | `/settings`  | Read current backend config      |
-
-## Roadmap
-
-- **Phase 2 — AI integration:** Gemini 1.5 Flash, MiniLM embeddings, ChromaDB persistence, DOCX/XLSX/PDF loaders, streaming responses with inline citations.
-- **Phase 3 — Multi-tenancy:** workspace isolation, per-department corpora, RBAC.
-- **Phase 4 — Faculty co-pilot:** syllabus/quiz/rubric generation grounded in institutional style.
 
 ---
 
-Built with intent. No AI slop, no purple gradients — a foundation you can ship on.
+Built with intent. Grounded responses — every citation traceable to source.

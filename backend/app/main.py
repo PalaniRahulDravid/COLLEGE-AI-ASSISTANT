@@ -64,9 +64,14 @@ app.include_router(students_api.router, dependencies=_admin_dep)
 
 @app.on_event("startup")
 def _startup_diagnostics() -> None:
+    log.info("=" * 60)
+    log.info("Application Starting — KIET AI Assistant v1.3.0")
+    log.info("=" * 60)
+
+    # ── MongoDB ──────────────────────────────────────────────────────────
     ok, err = mongo_available()
     if ok:
-        log.info("MongoDB: connected (%s)", settings.mongodb_db)
+        log.info("MongoDB: Connected (%s)", settings.mongodb_db)
         # Ensure per-user chat isolation indexes exist (idempotent).
         try:
             from app.repositories import chats as _chats_repo
@@ -77,11 +82,50 @@ def _startup_diagnostics() -> None:
             log.warning("Chat index bootstrap skipped: %s", e)
     else:
         log.warning("MongoDB: NOT CONNECTED — %s", err)
+
+    # ── Embedding Model ──────────────────────────────────────────────────
+    # Pre-warm here so the first /chat request pays zero model-load cost.
+    try:
+        from app.services.embeddings import get_embedder
+        embedder = get_embedder()
+        log.info(
+            "Embedding Model: Loaded (%s, dim=%d)",
+            settings.embedding_model,
+            embedder.dim,
+        )
+    except Exception as e:  # noqa: BLE001
+        log.warning("Embedding Model: FAILED to pre-load — %s", e)
+
+    # ── ChromaDB ─────────────────────────────────────────────────────────
+    # Pre-warm so the collection is opened once and reused for all requests.
+    try:
+        from app.services.vectordb import get_vector_store
+        store = get_vector_store()
+        log.info(
+            "ChromaDB: Ready (%s, %d items)",
+            settings.chroma_collection,
+            store.count(),
+        )
+    except Exception as e:  # noqa: BLE001
+        log.warning("ChromaDB: FAILED to pre-load — %s", e)
+
+    # ── Gemini ───────────────────────────────────────────────────────────
     if not settings.gemini_api_key:
-        log.warning("GEMINI_API_KEY missing — /chat will return 503 until configured.")
+        log.warning("Gemini: NOT CONFIGURED — GEMINI_API_KEY missing, /chat will return 503")
+    else:
+        try:
+            from app.services.llm.gemini import _model as _gemini_model
+            _gemini_model()
+            log.info("Gemini: Ready (%s)", settings.gemini_model)
+        except Exception as e:  # noqa: BLE001
+            log.warning("Gemini: FAILED to pre-load — %s", e)
+
+    # ── Auth ─────────────────────────────────────────────────────────────
     if not settings.jwt_secret:
-        log.warning("JWT_SECRET missing — /auth/login will return 503 until configured.")
+        log.warning("Auth: JWT_SECRET missing — /auth/login will return 503")
+
     bootstrap_super_admin()
+    log.info("Application Ready — accepting requests")
 
 
 @app.get("/")

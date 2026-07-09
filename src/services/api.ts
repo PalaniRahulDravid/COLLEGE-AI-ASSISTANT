@@ -27,6 +27,10 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   if (authToken) headers["Authorization"] = `Bearer ${authToken}`;
   const res = await fetch(`${BASE_URL}${path}`, { ...init, headers });
   if (!res.ok) {
+    // If the request was aborted, propagate an AbortError so callers can detect it.
+    if (res.status === 0 || res.type === "error") {
+      throw new DOMException("Request aborted", "AbortError");
+    }
     let detail = "";
     try {
       const body = await res.json();
@@ -266,10 +270,11 @@ export const api = {
     request<{ indexed: UploadResult[]; total_chunks: number }>("/index", { method: "POST" }),
 
   // Chats
-  chat: (message: string, chatId?: string | null) =>
+  chat: (message: string, chatId?: string | null, signal?: AbortSignal) =>
     request<ChatResponse>("/chat", {
       method: "POST",
       body: JSON.stringify({ message, chat_id: chatId ?? null }),
+      signal,
     }),
   listChats: () => request<{ sessions: ChatSession[] }>("/chats"),
   createChat: () => request<ChatSession>("/chats", { method: "POST" }),

@@ -25,8 +25,17 @@ log = get_logger(__name__)
 # Below this retrieval similarity we treat the corpus as "no relevant match".
 MIN_SCORE = 0.25
 
-# Strip developer-style source tags accidentally echoed by the LLM.
-_SOURCE_TAG = re.compile(r"\s*\[Source\s+\d+[^\]]*\]\s*", re.IGNORECASE)
+# ---------------------------------------------------------------------------
+# Regex patterns to strip any source-citation markup the LLM might echo back.
+# These are belt-and-suspenders; the prompt already forbids them.
+# Pattern A: [Source N | ...] or [Source N]
+_RE_BRACKET_SOURCE = re.compile(r"\s*\[Source\s+[^\]]*\]\s*", re.IGNORECASE)
+# Pattern B: (Source N | ...) or (Source: file.pdf) or (Source N)
+_RE_PAREN_SOURCE = re.compile(r"\s*\(Source[^)]*\)\s*", re.IGNORECASE)
+# Pattern C: orphaned metadata fragments like "document=x.pdf" or "paragraph=3"
+_RE_META_FRAGMENT = re.compile(
+    r"\s*(?:document|sheet|paragraph)=[^\s,;)\]]+\s*", re.IGNORECASE
+)
 
 
 @dataclass
@@ -141,16 +150,26 @@ def answer_question(question: str) -> AnswerResult:
             generation_ms=generation_ms,
         )
 
-    return AnswerResult(
+    result = AnswerResult(
         answer=answer,
         citations=[_to_citation(c) for c in relevant],
         retrieval_ms=retrieval_ms,
         generation_ms=generation_ms,
     )
+    log.info(
+        "Chat completed: retrieve=%dms generate=%dms citations=%d",
+        retrieval_ms,
+        generation_ms,
+        len(result.citations),
+    )
+    return result
 
 
 def _clean_answer(text: str) -> str:
-    cleaned = _SOURCE_TAG.sub(" ", text)
+    """Strip all source-citation markup the LLM may have emitted."""
+    cleaned = _RE_BRACKET_SOURCE.sub(" ", text)
+    cleaned = _RE_PAREN_SOURCE.sub(" ", cleaned)
+    cleaned = _RE_META_FRAGMENT.sub(" ", cleaned)
     cleaned = re.sub(r"\s{2,}", " ", cleaned)
     return cleaned.strip()
 

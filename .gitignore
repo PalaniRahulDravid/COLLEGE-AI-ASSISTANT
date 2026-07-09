@@ -1,5 +1,25 @@
-# Logs
-logs
+# ─── Environment / Secrets ────────────────────────────────────────────────────
+# NEVER commit real .env files — they may contain API keys, DB passwords, etc.
+.env
+.env.*
+!.env.example
+
+backend/.env
+backend/.env.*
+!backend/.env.example
+
+# ─── Node / Frontend ──────────────────────────────────────────────────────────
+node_modules/
+dist/
+dist-ssr/
+build/
+.output/
+.vinxi/
+.nitro/
+*.local
+
+# ─── Logs ─────────────────────────────────────────────────────────────────────
+logs/
 *.log
 npm-debug.log*
 yarn-debug.log*
@@ -7,26 +27,40 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
-node_modules
-dist
-dist-ssr
-.output
-.vinxi
-.tanstack/**
-.nitro
-*.local
+# ─── Python / Backend ─────────────────────────────────────────────────────────
+backend/__pycache__/
+backend/app/**/__pycache__/
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+.venv/
+backend/.venv/
+*.egg-info/
+.pytest_cache/
 
-# Wrangler / Cloudflare
+# ─── Backend data (ChromaDB + uploaded documents) — never commit corpus ───────
+backend/data/
+backend/data/chroma/
+backend/data/documents/
+
+# ─── TanStack / Vite generated ────────────────────────────────────────────────
+.tanstack/**
+src/routeTree.gen.ts
+
+# ─── Wrangler / Cloudflare ────────────────────────────────────────────────────
 .wrangler/
 .dev.vars
 
-# Editor directories and files
+# ─── Editor directories ───────────────────────────────────────────────────────
 .vscode/*
 !.vscode/extensions.json
-.idea
-.DS_Store
+.idea/
 *.suo
 *.ntvs*
 *.njsproj
 *.sln
 *.sw?
+.DS_Store
+Thumbs.db

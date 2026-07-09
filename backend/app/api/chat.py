@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import asyncio
+
 from fastapi import APIRouter, Depends, HTTPException
 
 from app.core.logging import get_logger
@@ -18,12 +20,16 @@ log = get_logger(__name__)
 
 @router.post("/chat", response_model=ChatResponse)
 def chat(payload: ChatRequest, user: dict = Depends(get_current_user)) -> ChatResponse:
+    log.info("Chat started: user=%s", user.get("userId", "unknown"))
     try:
         result = answer_question(payload.message)
     except GeminiError as e:
         raise HTTPException(status_code=503, detail=f"LLM unavailable: {e}")
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
+    except asyncio.CancelledError:
+        log.info("Chat cancelled: user=%s", user.get("userId", "unknown"))
+        raise
     except Exception as e:  # noqa: BLE001
         log.exception("Chat failed")
         raise HTTPException(status_code=500, detail=str(e))

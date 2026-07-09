@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Plus,
   Send,
+  Square,
   Sparkles,
   Trash2,
   MessagesSquare,
@@ -67,6 +68,7 @@ function ChatPage() {
   const [showAllSources, setShowAllSources] = useState<Record<string, boolean>>({});
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
 
   // Load sessions on mount.
   useEffect(() => {
@@ -158,6 +160,10 @@ function ChatPage() {
     const text = input.trim();
     if (!text || isTyping) return;
 
+    // Create a fresh AbortController for this request.
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
     const userMsg: UIMessage = { id: "u" + Date.now(), role: "user", content: text };
     const pendingId = "a" + Date.now();
     setMessages((p) => [
@@ -169,7 +175,7 @@ function ChatPage() {
     setIsTyping(true);
 
     try {
-      const res = await api.chat(text, activeId);
+      const res = await api.chat(text, activeId, controller.signal);
       const assistant: UIMessage = {
         id: pendingId,
         role: "assistant",
@@ -191,21 +197,43 @@ function ChatPage() {
         /* non-fatal */
       }
     } catch (e: any) {
-      setMessages((p) =>
-        p.map((m) =>
-          m.id === pendingId
-            ? {
-                ...m,
-                pending: false,
-                content: `⚠️ ${e?.message ?? "Something went wrong."}`,
-              }
-            : m,
-        ),
-      );
-      toast.error("Assistant error", { description: e?.message });
+      // Distinguish an intentional user cancellation from a real error.
+      const isAbort =
+        e?.name === "AbortError" ||
+        controller.signal.aborted;
+
+      if (isAbort) {
+        // Replace the pending bubble with a neutral cancelled message.
+        setMessages((p) =>
+          p.map((m) =>
+            m.id === pendingId
+              ? { ...m, pending: false, content: "Generation stopped." }
+              : m,
+          ),
+        );
+        // Do NOT show an error toast for intentional cancellation.
+      } else {
+        setMessages((p) =>
+          p.map((m) =>
+            m.id === pendingId
+              ? {
+                  ...m,
+                  pending: false,
+                  content: `⚠️ ${e?.message ?? "Something went wrong."}`,
+                }
+              : m,
+          ),
+        );
+        toast.error("Assistant error", { description: e?.message });
+      }
     } finally {
       setIsTyping(false);
+      abortControllerRef.current = null;
     }
+  };
+
+  const stopGeneration = () => {
+    abortControllerRef.current?.abort();
   };
 
   const regenerate = async () => {
@@ -478,12 +506,18 @@ function ChatPage() {
                 style={{ maxHeight: 160 }}
               />
               <button
-                onClick={send}
-                disabled={!input.trim() || isTyping}
-                className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground transition-transform hover:-translate-y-0.5 disabled:opacity-40 disabled:hover:translate-y-0"
-                aria-label="Send"
+                onClick={isTyping ? stopGeneration : send}
+                disabled={!isTyping && !input.trim()}
+                className={cn(
+                  "grid h-10 w-10 shrink-0 place-items-center rounded-xl transition-transform hover:-translate-y-0.5 disabled:opacity-40 disabled:hover:translate-y-0",
+                  isTyping
+                    ? "bg-destructive text-destructive-foreground"
+                    : "bg-primary text-primary-foreground",
+                )}
+                aria-label={isTyping ? "Stop generation" : "Send"}
+                title={isTyping ? "Stop generation" : "Send message"}
               >
-                {isTyping ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                {isTyping ? <Square className="h-4 w-4 fill-current" /> : <Send className="h-4 w-4" />}
               </button>
             </div>
             <p className="mt-2 text-center font-mono text-[10px] text-muted-foreground">

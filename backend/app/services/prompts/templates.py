@@ -38,7 +38,12 @@ Instructions:
 - Do NOT use outside knowledge, assumptions, or general training data.
 - If the Context does not contain the answer, reply with EXACTLY this sentence and nothing else:
   {NO_ANSWER}
-- Be concise, factual, and cite information from the sources naturally.
+- Be concise, factual, and helpful.
+- Write your answer as clean, natural language ONLY.
+- NEVER include source references, citations, or tags of any kind inside your answer.
+- Do NOT write anything like "(Source 1 | document=...)", "[Source 1]", "(Source: file.pdf)", or "document=..." in your answer.
+- Citations are shown to the user separately — your answer text must contain ZERO citation markup.
 - Do not fabricate document names, numbers, dates, or policies.
 
 Answer:"""
+
