@@ -246,7 +246,7 @@ function AdminsPage() {
       {/* Table */}
       <div className="overflow-hidden rounded-2xl border border-border bg-card">
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="w-full min-w-[900px] text-sm">
             <thead className="border-b border-border bg-surface-elevated/60 text-left text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
               <tr>
                 <th className="px-4 py-3">Name</th>
@@ -292,22 +292,22 @@ function AdminsPage() {
               {!loading &&
                 pageRows.map((r) => (
                   <tr key={r.userId} className="border-b border-border/60 last:border-b-0 hover:bg-surface/40">
-                    <td className="px-4 py-3">
+                    <td className="px-4 py-3 min-w-[200px]">
                       <div className="flex items-center gap-3">
-                        <div className="grid h-8 w-8 place-items-center rounded-full bg-gradient-to-br from-brand/20 to-brand-glow/20 text-xs font-medium text-brand">
+                        <div className="grid h-8 w-8 place-items-center rounded-full bg-gradient-to-br from-brand/20 to-brand-glow/20 text-xs font-medium text-brand shrink-0">
                           {r.name.slice(0, 2).toUpperCase()}
                         </div>
-                        <div>
-                          <p className="font-medium text-foreground">{r.name}</p>
+                        <div className="min-w-0">
+                          <p className="font-medium text-foreground truncate" title={r.name}>{r.name}</p>
                           <p className="text-[11px] uppercase tracking-wider text-muted-foreground">
                             {r.role === "SUPER_ADMIN" ? "Super Admin" : "Admin"}
                           </p>
                         </div>
                       </div>
                     </td>
-                    <td className="px-4 py-3 text-muted-foreground">{r.email}</td>
-                    <td className="px-4 py-3 text-muted-foreground">{r.department || "—"}</td>
-                    <td className="px-4 py-3 text-muted-foreground">{r.designation || "—"}</td>
+                    <td className="px-4 py-3 text-muted-foreground break-all" title={r.email}>{r.email}</td>
+                    <td className="px-4 py-3 text-muted-foreground break-words" title={r.department ?? ""}>{r.department || "—"}</td>
+                    <td className="px-4 py-3 text-muted-foreground break-words" title={r.designation ?? ""}>{r.designation || "—"}</td>
                     <td className="px-4 py-3">
                       <span
                         className={cn(
@@ -318,8 +318,8 @@ function AdminsPage() {
                         {r.status}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-muted-foreground">{fmtDate(r.lastLogin)}</td>
-                    <td className="px-4 py-3 text-muted-foreground">{fmtDate(r.createdAt)}</td>
+                    <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">{fmtDate(r.lastLogin)}</td>
+                    <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">{fmtDate(r.createdAt)}</td>
                     <td className="px-4 py-3 text-right">
                       <div className="relative inline-block">
                         <button
@@ -529,7 +529,7 @@ function CreateAdminModal({
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
               className="input"
-              placeholder="Ada Lovelace"
+              placeholder="Rahul Prince...."
             />
           </ModalField>
           <ModalField label="Email" required>

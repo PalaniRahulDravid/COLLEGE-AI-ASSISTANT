@@ -19,7 +19,20 @@ class Settings(BaseSettings):
     embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
     chunk_size: int = 1000
     chunk_overlap: int = 200
+
+    # Retrieval — base top_k (used as fallback)
     top_k: int = 5
+
+    # Dynamic top_k per query type (added for RAG quality upgrade).
+    # These override `top_k` when the query classifier matches.
+    # - aggregate: "how many", "count", "total" → fetch large candidate pool
+    # - listing:   "list all", "show all", "give me all" → fetch all matches
+    # - lookup:    specific name / roll-number search → small precise pool
+    # - policy:    default for PDF/DOCX rules & policy questions
+    top_k_aggregate: int = 500
+    top_k_listing: int = 500
+    top_k_lookup: int = 10
+    top_k_policy: int = 10
 
     # Storage
     data_dir: str = "./data"

@@ -2,6 +2,10 @@
 
 Mirrors LangChain's RecursiveCharacterTextSplitter but kept dependency-free
 so the backend doesn't drag the full LangChain runtime.
+
+Excel rows (source_type == "xlsx") are always passed through atomically —
+they must never be split because each row is a complete semantic record
+and splitting mid-row would corrupt retrieval for name/field lookups.
 """
 from __future__ import annotations
 
@@ -12,6 +16,9 @@ from app.services.loaders.base import LoadedChunk
 
 
 DEFAULT_SEPARATORS = ["\n\n", "\n", ". ", " ", ""]
+
+# source_type values whose LoadedChunks must NEVER be split.
+_ATOMIC_SOURCE_TYPES = {"xlsx", "xlsm"}
 
 
 @dataclass
@@ -72,10 +79,30 @@ def chunk_loaded(
     chunk_size: int = 1000,
     chunk_overlap: int = 200,
 ) -> list[Chunk]:
-    """Chunk pre-loaded blocks. Small blocks pass through; long ones are split."""
+    """Chunk pre-loaded blocks. Small blocks pass through; long ones are split.
+
+    Excel rows are always passed through as-is regardless of their length,
+    because splitting a row mid-way would corrupt field retrieval.
+    """
     out: list[Chunk] = []
     counter = 0
     for block in loaded:
+        source_type = block.metadata.get("source_type", "")
+
+        # ── Atomic pass-through for Excel rows ────────────────────────────
+        if source_type in _ATOMIC_SOURCE_TYPES:
+            text = block.text.strip()
+            if not text:
+                continue
+            meta = dict(block.metadata)
+            doc = meta.get("document_name", "unknown")
+            chunk_id = f"{doc}::c{counter}"
+            meta["chunk_id"] = chunk_id
+            out.append(Chunk(id=chunk_id, text=text, metadata=meta))
+            counter += 1
+            continue
+
+        # ── Normal recursive split for PDF / DOCX ─────────────────────────
         pieces = _split(block.text, chunk_size, chunk_overlap, DEFAULT_SEPARATORS)
         for piece in pieces:
             piece = piece.strip()

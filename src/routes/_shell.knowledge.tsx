@@ -68,55 +68,59 @@ function KnowledgePage() {
         ) : error ? (
           <div className="px-5 py-10 text-center text-sm text-destructive">{error}</div>
         ) : (
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-border bg-surface text-left font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
-                <th className="px-5 py-3 font-normal">Document</th>
-                <th className="px-5 py-3 font-normal">Chunks</th>
-                <th className="px-5 py-3 font-normal">Status</th>
-                <th className="px-5 py-3 font-normal">Embedding</th>
-                <th className="px-5 py-3 font-normal">Last updated</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((r) => (
-                <tr
-                  key={r.filename}
-                  className="border-b border-border last:border-0 hover:bg-surface/60"
-                >
-                  <td className="px-5 py-4">
-                    <div className="flex items-center gap-3">
-                      <div className="grid h-9 w-9 place-items-center rounded-lg bg-brand/10 text-brand">
-                        <FileText className="h-4 w-4" />
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[800px] text-sm">
+              <thead>
+                <tr className="border-b border-border bg-surface text-left font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
+                  <th className="px-5 py-3 font-normal">Document</th>
+                  <th className="px-5 py-3 font-normal w-24">Chunks</th>
+                  <th className="px-5 py-3 font-normal w-32">Status</th>
+                  <th className="px-5 py-3 font-normal">Embedding</th>
+                  <th className="px-5 py-3 font-normal w-48">Last updated</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map((r) => (
+                  <tr
+                    key={r.filename}
+                    className="border-b border-border last:border-0 hover:bg-surface/60"
+                  >
+                    <td className="px-5 py-4 min-w-[280px]">
+                      <div className="flex items-center gap-3">
+                        <div className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-brand/10 text-brand">
+                          <FileText className="h-4 w-4" />
+                        </div>
+                        <span className="font-medium text-foreground break-all" title={r.filename}>
+                          {r.filename}
+                        </span>
                       </div>
-                      <span className="font-medium text-foreground">{r.filename}</span>
-                    </div>
-                  </td>
-                  <td className="px-5 py-4 font-mono text-muted-foreground">{r.chunkCount}</td>
-                  <td className="px-5 py-4">
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-brand/10 px-2.5 py-0.5 text-[11px] font-medium capitalize text-brand">
-                      <CheckCircle2 className="h-3 w-3" /> {r.indexStatus}
-                    </span>
-                  </td>
-                  <td className="px-5 py-4 font-mono text-xs text-muted-foreground">
-                    {r.embeddingModel.split("/").pop()}
-                  </td>
-                  <td className="px-5 py-4 text-muted-foreground">
-                    {r.updatedAt ? new Date(r.updatedAt).toLocaleString() : "—"}
-                  </td>
-                </tr>
-              ))}
-              {filtered.length === 0 && (
-                <tr>
-                  <td colSpan={5} className="px-5 py-12 text-center text-muted-foreground">
-                    {docs.length === 0
-                      ? "No indexed documents yet."
-                      : `No documents match “${q}”.`}
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
+                    </td>
+                    <td className="px-5 py-4 font-mono text-muted-foreground">{r.chunkCount}</td>
+                    <td className="px-5 py-4">
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-brand/10 px-2.5 py-0.5 text-[11px] font-medium capitalize text-brand">
+                        <CheckCircle2 className="h-3 w-3" /> {r.indexStatus}
+                      </span>
+                    </td>
+                    <td className="px-5 py-4 font-mono text-xs text-muted-foreground break-all" title={r.embeddingModel}>
+                      {r.embeddingModel.split("/").pop()}
+                    </td>
+                    <td className="px-5 py-4 text-muted-foreground whitespace-nowrap">
+                      {r.updatedAt ? new Date(r.updatedAt).toLocaleString() : "—"}
+                    </td>
+                  </tr>
+                ))}
+                {filtered.length === 0 && (
+                  <tr>
+                    <td colSpan={5} className="px-5 py-12 text-center text-muted-foreground">
+                      {docs.length === 0
+                        ? "No indexed documents yet."
+                        : `No documents match “${q}”.`}
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
     </div>

@@ -17,6 +17,7 @@ import {
 import { cn } from "@/lib/utils";
 import { api, type Citation, type ChatSession, type StoredMessage } from "@/services/api";
 import { toast } from "sonner";
+import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 
 export const Route = createFileRoute("/_shell/chat")({
   component: ChatPage,
@@ -67,6 +68,7 @@ function ChatPage() {
   const [loadingSessions, setLoadingSessions] = useState(true);
   const [showAllSources, setShowAllSources] = useState<Record<string, boolean>>({});
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [mobileHistoryOpen, setMobileHistoryOpen] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
 
@@ -257,7 +259,7 @@ function ChatPage() {
 
   return (
     <div className="flex h-[calc(100vh-4rem)] w-full">
-      {/* Chat sidebar */}
+      {/* Chat sidebar (hidden on mobile, visible on md and up) */}
       <aside className="hidden w-72 shrink-0 flex-col border-r border-border bg-surface md:flex">
         <div className="p-3">
           <button
@@ -299,7 +301,7 @@ function ChatPage() {
               >
                 <MessagesSquare className="h-4 w-4 shrink-0" />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm">{s.title}</p>
+                  <p className="truncate text-sm" title={s.title}>{s.title}</p>
                   <p className="font-mono text-[10px] text-muted-foreground">
                     {fmtRelative(s.updatedAt)}
                   </p>
@@ -334,6 +336,112 @@ function ChatPage() {
 
       {/* Chat surface */}
       <section className="flex min-w-0 flex-1 flex-col">
+        {/* Mobile Chat Sub-header */}
+        <div className="flex h-12 shrink-0 items-center justify-between border-b border-border bg-card px-4 md:hidden">
+          <Sheet open={mobileHistoryOpen} onOpenChange={setMobileHistoryOpen}>
+            <SheetTrigger asChild>
+              <button
+                aria-label="View history"
+                className="flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground focus:outline-none"
+              >
+                <MessagesSquare className="h-4 w-4" />
+                <span>History</span>
+              </button>
+            </SheetTrigger>
+            <SheetContent
+              side="left"
+              className="flex h-full w-72 flex-col border-r border-border bg-sidebar p-0 text-foreground"
+            >
+              <div className="p-3">
+                <button
+                  onClick={() => {
+                    newChat();
+                    setMobileHistoryOpen(false);
+                  }}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-3.5 py-2.5 text-sm font-medium text-primary-foreground"
+                >
+                  <Plus className="h-4 w-4" /> New chat
+                </button>
+              </div>
+              <div className="px-3 pb-2 font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
+                Recent
+              </div>
+              <div className="flex-1 overflow-y-auto px-2 pb-3">
+                {loadingSessions ? (
+                  <div className="grid place-items-center py-8 text-muted-foreground">
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  </div>
+                ) : sessions.length === 0 ? (
+                  <div className="px-3 py-8 text-center">
+                    <p className="text-xs text-muted-foreground">No conversations yet</p>
+                  </div>
+                ) : (
+                  sessions.map((s) => (
+                    <div
+                      key={s.chatId}
+                      onClick={() => {
+                        setActiveId(s.chatId);
+                        setMobileHistoryOpen(false);
+                      }}
+                      className={cn(
+                        "group mb-1 flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2.5 text-sm transition-colors",
+                        s.chatId === activeId
+                          ? "bg-accent text-accent-foreground"
+                          : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
+                      )}
+                    >
+                      <MessagesSquare className="h-4 w-4 shrink-0" />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm" title={s.title}>{s.title}</p>
+                        <p className="font-mono text-[10px] text-muted-foreground">
+                          {fmtRelative(s.updatedAt)}
+                        </p>
+                      </div>
+                      <div className="flex items-center">
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            renameChat(s.chatId);
+                          }}
+                          className="p-1"
+                          aria-label="Rename chat"
+                        >
+                          <Pencil className="h-3.5 w-3.5 text-muted-foreground hover:text-foreground" />
+                        </button>
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            deleteChat(s.chatId);
+                          }}
+                          className="p-1"
+                          aria-label="Delete chat"
+                        >
+                          <Trash2 className="h-3.5 w-3.5 text-muted-foreground hover:text-destructive" />
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </SheetContent>
+          </Sheet>
+
+          <span
+            className="max-w-[160px] truncate text-xs font-semibold text-foreground"
+            title={activeSession?.title ?? "New chat"}
+          >
+            {activeSession?.title ?? "New chat"}
+          </span>
+
+          <button
+            onClick={newChat}
+            aria-label="New chat"
+            className="grid h-8 w-8 place-items-center rounded-lg border border-border bg-surface text-muted-foreground hover:text-foreground"
+          >
+            <Plus className="h-4 w-4" />
+          </button>
+        </div>
+
         <div ref={scrollRef} className="flex-1 overflow-y-auto">
           <div className="mx-auto max-w-3xl px-6 py-8">
             {messages.length === 0 ? (
@@ -391,7 +499,7 @@ function ChatPage() {
                       >
                         <div
                           className={cn(
-                            "rounded-2xl px-4 py-2.5 text-sm leading-relaxed",
+                            "rounded-2xl px-4 py-2.5 text-sm leading-relaxed break-words",
                             m.role === "user"
                               ? "rounded-br-md bg-primary text-primary-foreground"
                               : "rounded-bl-md bg-surface text-foreground",
@@ -544,16 +652,17 @@ function CitationCard({ c, primary = false }: { c: Citation; primary?: boolean }
         <FileText className="h-3.5 w-3.5" />
       </div>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium text-foreground">{c.document_name}</p>
-        <p className="mt-0.5 font-mono text-[10px] text-muted-foreground">
+        <p className="truncate text-sm font-medium text-foreground" title={c.document_name}>{c.document_name}</p>
+        <p className="mt-0.5 font-mono text-[10px] text-muted-foreground truncate">
           {c.sheet_name ? `sheet · ${c.sheet_name}` : null}
           {c.sheet_name && c.paragraph_number != null ? " · " : null}
           {c.paragraph_number != null ? `¶ ${c.paragraph_number}` : null}
         </p>
       </div>
-      <span className="rounded-md bg-brand/10 px-2 py-0.5 font-mono text-[10px] text-brand">
+      <span className="rounded-md bg-brand/10 px-2 py-0.5 font-mono text-[10px] text-brand shrink-0">
         {(c.score * 100).toFixed(1)}%
       </span>
     </div>
   );
 }
+

@@ -351,14 +351,14 @@ function StudentsPage() {
                         className="h-4 w-4"
                       />
                     </td>
-                    <td className="px-3 py-2.5 font-mono text-xs">{r.rollNumber}</td>
-                    <td className="px-3 py-2.5 font-medium text-foreground">{r.fullName}</td>
-                    <td className="px-3 py-2.5 text-muted-foreground">{r.email}</td>
-                    <td className="px-3 py-2.5 text-muted-foreground">
+                    <td className="px-3 py-2.5 font-mono text-xs whitespace-nowrap">{r.rollNumber}</td>
+                    <td className="px-3 py-2.5 font-medium text-foreground break-words min-w-[150px]" title={r.fullName}>{r.fullName}</td>
+                    <td className="px-3 py-2.5 text-muted-foreground break-all" title={r.email}>{r.email}</td>
+                    <td className="px-3 py-2.5 text-muted-foreground break-words" title={`${r.department || ""} ${r.branch || ""}`}>
                       {r.department || "—"}
                       {r.branch ? ` · ${r.branch}` : ""}
                     </td>
-                    <td className="px-3 py-2.5 text-muted-foreground">
+                    <td className="px-3 py-2.5 text-muted-foreground whitespace-nowrap">
                       {r.year || "—"}
                     </td>
                     <td className="px-3 py-2.5">
@@ -371,7 +371,7 @@ function StudentsPage() {
                         {r.status}
                       </span>
                     </td>
-                    <td className="px-3 py-2.5 text-muted-foreground">{fmt(r.lastLogin)}</td>
+                    <td className="px-3 py-2.5 text-muted-foreground whitespace-nowrap">{fmt(r.lastLogin)}</td>
                     <td className="px-3 py-2.5">
                       <div className="relative">
                         <button
@@ -689,7 +689,7 @@ function StudentFormModal({
           <X className="h-4 w-4" />
         </button>
       </div>
-      <form onSubmit={submit} className="grid grid-cols-2 gap-3">
+      <form onSubmit={submit} className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <Field label="Full Name *">
           <input required value={form.fullName} onChange={set("fullName")} className={inputCls} />
         </Field>
@@ -728,7 +728,7 @@ function StudentFormModal({
             ))}
           </select>
         </Field>
-        <div className="col-span-2 mt-2 flex items-center justify-between">
+        <div className="col-span-1 sm:col-span-2 mt-2 flex items-center justify-between">
           {mode === "create" && (
             <p className="text-xs text-muted-foreground">
               Default password will be the roll number. Student must change it on first login.
@@ -770,7 +770,7 @@ function Field({
   full?: boolean;
 }) {
   return (
-    <label className={cn("flex flex-col gap-1", full && "col-span-2")}>
+    <label className={cn("flex flex-col gap-1", full ? "col-span-1 sm:col-span-2" : "col-span-1")}>
       <span className="text-xs font-medium text-muted-foreground">{label}</span>
       {children}
     </label>

@@ -28,7 +28,15 @@ def _model():
     return genai.GenerativeModel(settings.gemini_model)
 
 
-def generate_answer(prompt: str) -> str:
+def generate_answer(prompt: str, *, max_tokens: int = 1024) -> str:
+    """Generate a grounded answer from the RAG prompt.
+
+    Args:
+        prompt:     The fully-constructed RAG prompt (context + question).
+        max_tokens: Maximum tokens for the response. Callers should increase
+                    this to 2048 for listing / aggregate queries where Gemini
+                    needs to enumerate many items without truncation.
+    """
     try:
         model = _model()
         response = model.generate_content(
@@ -36,7 +44,7 @@ def generate_answer(prompt: str) -> str:
             generation_config={
                 "temperature": 0.1,
                 "top_p": 0.9,
-                "max_output_tokens": 1024,
+                "max_output_tokens": max_tokens,
             },
         )
         text = (getattr(response, "text", None) or "").strip()
