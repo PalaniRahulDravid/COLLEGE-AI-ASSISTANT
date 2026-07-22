@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from pydantic import BaseModel, EmailStr, Field
 
 from app.core.logging import get_logger
@@ -92,8 +92,10 @@ def list_admins(_: dict = Depends(require_super_admin)):
 def create_admin(
     body: CreateAdminBody,
     request: Request,
+    background_tasks: BackgroundTasks,
     actor: dict = Depends(require_super_admin),
 ):
+    from app.core.config import get_settings
     admin, temp = _handle(
         svc.create_admin,
         name=body.name,
@@ -103,8 +105,12 @@ def create_admin(
         phone=body.phone,
         actor=actor,
         actor_ip=_client_ip(request),
+        background_tasks=background_tasks,
     )
-    return CreateAdminResponse(admin=AdminOut(**admin), temporaryPassword=temp, emailSent=False)
+    # emailSent=True means the task was successfully queued for background delivery
+    # (it does NOT guarantee SMTP delivery has completed)
+    email_sent = get_settings().smtp_configured()
+    return CreateAdminResponse(admin=AdminOut(**admin), temporaryPassword=temp, emailSent=email_sent)
 
 
 @router.get("/{user_id}", response_model=AdminOut)
@@ -149,10 +155,19 @@ def change_status(
 def reset_password(
     user_id: str,
     request: Request,
+    background_tasks: BackgroundTasks,
     actor: dict = Depends(require_super_admin),
 ):
-    temp = _handle(svc.reset_admin_password, user_id, actor=actor, actor_ip=_client_ip(request))
-    return ResetPasswordResponse(temporaryPassword=temp, emailSent=False)
+    from app.core.config import get_settings
+    temp = _handle(
+        svc.reset_admin_password,
+        user_id,
+        actor=actor,
+        actor_ip=_client_ip(request),
+        background_tasks=background_tasks,
+    )
+    email_sent = get_settings().smtp_configured()
+    return ResetPasswordResponse(temporaryPassword=temp, emailSent=email_sent)
 
 
 @router.delete("/{user_id}", status_code=204)

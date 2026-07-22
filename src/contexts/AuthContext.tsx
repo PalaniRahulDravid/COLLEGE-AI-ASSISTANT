@@ -70,11 +70,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const refresh = async () => {
+    setLoading(true);
     try {
       const u = await api.me();
       setUser(u);
     } catch {
       await logout();
+    } finally {
+      setLoading(false);
     }
   };
 

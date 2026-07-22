@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from fastapi import BackgroundTasks
+
 from app.core.logging import get_logger
 from app.core.security import hash_password, verify_password
 from app.repositories import admin_activity as audit
@@ -62,6 +64,7 @@ def create_admin(
     phone: str,
     actor: dict[str, Any],
     actor_ip: str | None = None,
+    background_tasks: BackgroundTasks | None = None,
 ) -> tuple[dict[str, Any], str]:
     _ensure_indexes()
     if not name.strip() or not email.strip():
@@ -91,8 +94,13 @@ def create_admin(
         ip=actor_ip,
         metadata={"department": user.get("department"), "designation": user.get("designation")},
     )
-    email_service.send_admin_welcome(
-        to_email=user["email"], name=user["name"], temp_password=temp_password
+    # Schedule email AFTER successful DB write — never before
+    _send_or_bg(
+        background_tasks,
+        email_service.send_admin_welcome,
+        to_email=user["email"],
+        name=user["name"],
+        temp_password=temp_password,
     )
     return user, temp_password
 
@@ -191,6 +199,7 @@ def reset_admin_password(
     *,
     actor: dict[str, Any],
     actor_ip: str | None = None,
+    background_tasks: BackgroundTasks | None = None,
 ) -> str:
     """Super-admin action — generates a new temp password and marks force-change."""
     target = get_admin(user_id)
@@ -204,8 +213,13 @@ def reset_admin_password(
         target_email=target["email"],
         ip=actor_ip,
     )
-    email_service.send_admin_welcome(
-        to_email=target["email"], name=target["name"], temp_password=temp
+    # Schedule email AFTER successful DB write
+    _send_or_bg(
+        background_tasks,
+        email_service.send_admin_welcome,
+        to_email=target["email"],
+        name=target["name"],
+        temp_password=temp,
     )
     return temp
 
@@ -217,6 +231,7 @@ def change_own_password(
     current_password: str,
     new_password: str,
     actor_ip: str | None = None,
+    background_tasks: BackgroundTasks | None = None,
 ) -> None:
     raw = users_repo.get_raw_by_id(user_id)
     is_student = False
@@ -253,21 +268,71 @@ def change_own_password(
         target_email=actor_email,
         ip=actor_ip,
     )
-    email_service.send_password_changed_notice(to_email=actor_email or "")
+    # Schedule email AFTER successful DB write
+    _send_or_bg(
+        background_tasks,
+        email_service.send_password_changed_notice,
+        to_email=actor_email or "",
+        name=raw.get("name", "") or raw.get("fullName", ""),
+    )
 
 
-# ─── Forgot / reset flow (placeholders — no email yet) ──────────────────
-def create_password_reset(email: str) -> dict[str, Any] | None:
+# -- Background task helper ---------------------------------------------------
+
+def _send_or_bg(
+    background_tasks: BackgroundTasks | None,
+    fn,
+    **kwargs,
+) -> None:
+    """Schedule fn(**kwargs) as a background task, or run synchronously.
+
+    Background tasks are registered only after the calling DB operation
+    has completed successfully (callers must call this after their DB write).
+    This guarantees no email is ever queued for a failed transaction.
+    """
+    if background_tasks is not None:
+        background_tasks.add_task(fn, **kwargs)
+    else:
+        fn(**kwargs)
+
+
+# -- Forgot / reset flow ------------------------------------------------------
+
+def create_password_reset(
+    email: str,
+    background_tasks: BackgroundTasks | None = None,
+) -> dict[str, Any] | None:
     _ensure_indexes()
     user = users_repo.get_by_email(email)
+    is_student = False
+    if not user:
+        from app.repositories import students as students_repo
+        user = students_repo.get_by_email(email)
+        is_student = True
     if not user:
         return None
-    token = resets.create_token(user["userId"], user["email"])
-    email_service.send_password_reset(to_email=user["email"], reset_token=token["token"])
+
+    user_id = user["studentId"] if is_student else user["userId"]
+    user_email = user["email"]
+    user_name = user.get("fullName", "") if is_student else user.get("name", "")
+
+    token = resets.create_token(user_id, user_email)
+    # Schedule email AFTER token is persisted in DB
+    _send_or_bg(
+        background_tasks,
+        email_service.send_password_reset,
+        to_email=user_email,
+        reset_token=token["token"],
+        name=user_name,
+    )
     return token
 
 
-def apply_password_reset(token: str, new_password: str) -> None:
+def apply_password_reset(
+    token: str,
+    new_password: str,
+    background_tasks: BackgroundTasks | None = None,
+) -> None:
     entry = resets.get_valid(token)
     if not entry:
         raise AdminServiceError("Reset token is invalid or expired.", 400)
@@ -275,13 +340,27 @@ def apply_password_reset(token: str, new_password: str) -> None:
         validate_password(new_password)
     except PasswordPolicyError as e:
         raise AdminServiceError(str(e), 422)
-    users_repo.set_password(entry["userId"], hash_password(new_password), must_change=False)
+
+    user_id = entry["userId"]
+    from app.repositories import students as students_repo
+    if students_repo.get_by_id(user_id):
+        students_repo.set_password(user_id, hash_password(new_password), must_change=False)
+    else:
+        users_repo.set_password(user_id, hash_password(new_password), must_change=False)
+
     resets.mark_used(token)
     audit.log_action(
         action=audit.ACTION_PASSWORD_CHANGED,
-        actor_user_id=entry["userId"],
+        actor_user_id=user_id,
         actor_email=entry.get("email"),
-        target_user_id=entry["userId"],
+        target_user_id=user_id,
         target_email=entry.get("email"),
         metadata={"via": "reset_token"},
+    )
+    # Send confirmation AFTER successful password update
+    _send_or_bg(
+        background_tasks,
+        email_service.send_password_changed_notice,
+        to_email=entry.get("email", ""),
+        name=entry.get("name", ""),
     )

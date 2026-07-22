@@ -239,14 +239,29 @@ export const api = {
       body: JSON.stringify({ currentPassword, newPassword, confirmPassword }),
     }),
   forgotPassword: (email: string) =>
-    request<{ status: string }>("/auth/forgot-password", {
+    request<{ status: string; email?: string }>("/auth/forgot-password", {
+      method: "POST",
+      body: JSON.stringify({ email }),
+    }),
+  verifyOtp: (email: string, otp: string) =>
+    request<{ status: string; resetToken: string }>("/auth/verify-otp", {
+      method: "POST",
+      body: JSON.stringify({ email, otp }),
+    }),
+  resendOtp: (email: string) =>
+    request<{ status: string; cooldownRemaining?: number }>("/auth/resend-otp", {
       method: "POST",
       body: JSON.stringify({ email }),
     }),
   resetPassword: (token: string, newPassword: string, confirmPassword: string) =>
     request<{ status: string }>("/auth/reset-password", {
       method: "POST",
-      body: JSON.stringify({ token, newPassword, confirmPassword }),
+      body: JSON.stringify({ resetToken: token, token, newPassword, confirmPassword }),
+    }),
+  resetPasswordWithToken: (resetToken: string, newPassword: string, confirmPassword: string) =>
+    request<{ status: string }>("/auth/reset-password", {
+      method: "POST",
+      body: JSON.stringify({ resetToken, newPassword, confirmPassword }),
     }),
 
   // Documents

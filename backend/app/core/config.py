@@ -54,20 +54,42 @@ class Settings(BaseSettings):
     super_admin_email: str = ""
     super_admin_password: str = ""
 
-    # SMTP (placeholders — email delivery not yet wired)
+    # ── Gmail SMTP (App Password required) ─────────────────────────────────
+    # Credentials must be set via environment variables. Never hardcode here.
+    # Accepts both SMTP_USERNAME and SMTP_USER for backward-compatible deploys.
     smtp_host: str = ""
     smtp_port: int = 587
-    smtp_username: str = ""
+    smtp_username: str = ""     # primary env key: SMTP_USERNAME
+    smtp_user: str = ""         # alias env key:   SMTP_USER
     smtp_password: str = ""
     email_from: str = ""
+    smtp_from_name: str = "KIET AI Assistant"
+
+    # ── Application URL — used in email links (no trailing slash) ──────────
+    # Development:  http://localhost:5173
+    # Production:   https://your-production-domain.com
+    app_url: str = "http://localhost:5173"
 
     class Config:
         env_file = ".env"
         env_file_encoding = "utf-8"
 
+    def model_post_init(self, __context) -> None:  # type: ignore[override]
+        """Resolve SMTP_USER alias and strip trailing slash from app_url."""
+        import os
+        # SMTP_USER is an alias; SMTP_USERNAME takes priority when both are set
+        resolved = self.smtp_username or self.smtp_user or os.environ.get("SMTP_USER", "")
+        object.__setattr__(self, "smtp_username", resolved)
+        # Strip trailing slash to prevent double-slash URLs in email links
+        object.__setattr__(self, "app_url", self.app_url.rstrip("/"))
+
     def ensure_dirs(self) -> None:
         for p in (self.data_dir, self.documents_dir, self.chroma_persist_dir):
             Path(p).mkdir(parents=True, exist_ok=True)
+
+    def smtp_configured(self) -> bool:
+        """Return True only when all required SMTP fields are present."""
+        return bool(self.smtp_host and self.smtp_username and self.smtp_password)
 
 
 @lru_cache

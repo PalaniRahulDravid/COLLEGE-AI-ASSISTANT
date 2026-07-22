@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Query, Request, UploadFile
 from fastapi.responses import Response
 from pydantic import BaseModel, EmailStr, Field
 
@@ -118,8 +118,19 @@ def get_student(student_id: str, _: dict = Depends(require_admin)):
 
 
 @router.post("", status_code=201)
-def create_student(body: StudentBody, request: Request, actor: dict = Depends(require_admin)):
-    return _handle(svc.create_student, body.model_dump(), actor=actor, actor_ip=_client_ip(request))
+def create_student(
+    body: StudentBody,
+    request: Request,
+    background_tasks: BackgroundTasks,
+    actor: dict = Depends(require_admin),
+):
+    return _handle(
+        svc.create_student,
+        body.model_dump(),
+        actor=actor,
+        actor_ip=_client_ip(request),
+        background_tasks=background_tasks,
+    )
 
 
 @router.put("/{student_id}")

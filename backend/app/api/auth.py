@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from pydantic import BaseModel, EmailStr, Field
 
 from app.core.config import get_settings
@@ -56,12 +56,26 @@ class ChangePasswordBody(BaseModel):
     confirmPassword: str = Field(..., min_length=8)
 
 
+from app.services import recovery_service
+from app.services.recovery_service import RecoveryServiceError
+
+
+class VerifyOtpBody(BaseModel):
+    email: EmailStr
+    otp: str = Field(..., min_length=6, max_length=6)
+
+
+class ResendOtpBody(BaseModel):
+    email: EmailStr
+
+
 class ForgotPasswordBody(BaseModel):
     email: EmailStr
 
 
 class ResetPasswordBody(BaseModel):
-    token: str = Field(..., min_length=8)
+    resetToken: str | None = Field(default=None)
+    token: str | None = Field(default=None)
     newPassword: str = Field(..., min_length=8)
     confirmPassword: str = Field(..., min_length=8)
 
@@ -114,6 +128,7 @@ def logout(user: dict[str, Any] = Depends(get_current_user)) -> dict[str, str]:
 def change_password(
     body: ChangePasswordBody,
     request: Request,
+    background_tasks: BackgroundTasks,
     user: dict[str, Any] = Depends(get_current_user),
 ) -> dict[str, str]:
     if body.newPassword != body.confirmPassword:
@@ -124,6 +139,7 @@ def change_password(
             current_password=body.currentPassword,
             new_password=body.newPassword,
             actor_ip=_client_ip(request),
+            background_tasks=background_tasks,
         )
     except AdminServiceError as e:
         raise HTTPException(status_code=e.status_code, detail=str(e))
@@ -133,23 +149,63 @@ def change_password(
 
 
 @router.post("/forgot-password")
-def forgot_password(body: ForgotPasswordBody) -> dict[str, str]:
-    # Always respond the same to avoid email enumeration.
+def forgot_password(
+    body: ForgotPasswordBody,
+    background_tasks: BackgroundTasks,
+) -> dict[str, Any]:
+    """Request a 6-digit OTP sent to registered email. Always returns generic success."""
     try:
-        admin_svc.create_password_reset(str(body.email))
+        return recovery_service.request_otp(str(body.email), background_tasks=background_tasks)
+    except RecoveryServiceError as e:
+        raise HTTPException(status_code=e.status_code, detail=str(e))
     except MongoUnavailable:
         raise HTTPException(status_code=503, detail="Auth store unavailable")
-    return {"status": "if_account_exists_email_sent"}
+
+
+@router.post("/verify-otp")
+def verify_otp(body: VerifyOtpBody) -> dict[str, Any]:
+    """Verifies a 6-digit OTP and returns a short-lived resetToken session."""
+    try:
+        return recovery_service.verify_otp(str(body.email), body.otp)
+    except RecoveryServiceError as e:
+        raise HTTPException(status_code=e.status_code, detail=str(e))
+    except MongoUnavailable:
+        raise HTTPException(status_code=503, detail="Auth store unavailable")
+
+
+@router.post("/resend-otp")
+def resend_otp(
+    body: ResendOtpBody,
+    background_tasks: BackgroundTasks,
+) -> dict[str, Any]:
+    """Resends OTP with a 60-second cooldown check."""
+    try:
+        return recovery_service.resend_otp(str(body.email), background_tasks=background_tasks)
+    except RecoveryServiceError as e:
+        raise HTTPException(status_code=e.status_code, detail=str(e))
+    except MongoUnavailable:
+        raise HTTPException(status_code=503, detail="Auth store unavailable")
 
 
 @router.post("/reset-password")
-def reset_password(body: ResetPasswordBody) -> dict[str, str]:
+def reset_password(
+    body: ResetPasswordBody,
+    background_tasks: BackgroundTasks,
+) -> dict[str, str]:
+    """Consumes reset token session and updates password."""
+    token_val = body.resetToken or body.token or ""
     if body.newPassword != body.confirmPassword:
         raise HTTPException(status_code=422, detail="New password and confirmation do not match.")
     try:
-        admin_svc.apply_password_reset(body.token, body.newPassword)
+        return recovery_service.reset_password_with_token(
+            token_val,
+            body.newPassword,
+            body.confirmPassword,
+            background_tasks=background_tasks,
+        )
+    except RecoveryServiceError as e:
+        raise HTTPException(status_code=e.status_code, detail=str(e))
     except AdminServiceError as e:
         raise HTTPException(status_code=e.status_code, detail=str(e))
     except MongoUnavailable:
         raise HTTPException(status_code=503, detail="Auth store unavailable")
-    return {"status": "password_reset"}

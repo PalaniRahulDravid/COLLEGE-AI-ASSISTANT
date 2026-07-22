@@ -5,6 +5,7 @@ import io
 import re
 from typing import Any, Iterable
 
+from fastapi import BackgroundTasks
 from openpyxl import Workbook, load_workbook
 
 from app.core.logging import get_logger
@@ -12,6 +13,7 @@ from app.core.security import hash_password
 from app.repositories import admin_activity as audit
 from app.repositories import students as students_repo
 from app.repositories import users as users_repo
+from app.services.email import service as email_service
 from app.services.auth_service import ROLE_STUDENT
 
 log = get_logger(__name__)
@@ -111,8 +113,12 @@ def get_student(student_id: str) -> dict[str, Any]:
 
 
 # ─── Create ─────────────────────────────────────────────────────────────
-def create_student(payload: dict[str, Any], *, actor: dict[str, Any],
-                   actor_ip: str | None = None) -> dict[str, Any]:
+def create_student(
+    payload: dict[str, Any], *,
+    actor: dict[str, Any],
+    actor_ip: str | None = None,
+    background_tasks: BackgroundTasks | None = None,
+) -> dict[str, Any]:
     _ensure_indexes()
     _validate_new_student(payload)
     email = payload["email"].strip().lower()
@@ -139,6 +145,22 @@ def create_student(payload: dict[str, Any], *, actor: dict[str, Any],
     )
     _log(ACTION_STUDENT_CREATED, actor, target=student, actor_ip=actor_ip,
          metadata={"rollNumber": roll})
+    # Schedule email AFTER successful DB write — never before
+    if background_tasks is not None:
+        background_tasks.add_task(
+            email_service.send_student_welcome,
+            to_email=student["email"],
+            name=student["fullName"],
+            roll_number=student["rollNumber"],
+            temp_password=roll,
+        )
+    else:
+        email_service.send_student_welcome(
+            to_email=student["email"],
+            name=student["fullName"],
+            roll_number=student["rollNumber"],
+            temp_password=roll,
+        )
     return student
 
 
