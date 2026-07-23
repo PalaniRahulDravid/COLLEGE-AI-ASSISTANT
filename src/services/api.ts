@@ -5,9 +5,10 @@
  * Configure the base URL via VITE_API_BASE_URL (defaults to http://localhost:8000).
  */
 
-const BASE_URL =
+const RAW_BASE_URL =
   (typeof import.meta !== "undefined" && (import.meta as any).env?.VITE_API_BASE_URL) ||
   "http://localhost:8000";
+const BASE_URL = RAW_BASE_URL.replace(/\/+$/, "");
 
 let authToken: string | null = null;
 

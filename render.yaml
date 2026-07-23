@@ -1,0 +1,50 @@
+services:
+  - type: web
+    name: kiet-ai-backend
+    env: python
+    region: singapore
+    plan: starter # 1 GB RAM minimum for PyTorch SentenceTransformers
+    buildCommand: "cd backend && pip install -r requirements.txt"
+    startCommand: "cd backend && uvicorn app.main:app --host 0.0.0.0 --port $PORT"
+    healthCheckPath: "/health/ready"
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: MONGODB_DB
+        value: college_ai
+      - key: CHROMA_COLLECTION
+        value: college_docs
+      # DATA_DIR MUST exactly match disk.mountPath below so that
+      # ./data/documents and ./data/chroma resolve onto the persistent volume.
+      - key: DATA_DIR
+        value: /app/backend/data
+      - key: APP_URL
+        sync: false # Set to your Vercel frontend URL e.g. https://your-app.vercel.app
+      - key: CORS_ORIGINS
+        sync: false # Set to your Vercel frontend URL e.g. https://your-app.vercel.app
+      - key: MONGODB_URI
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: SMTP_USERNAME
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: SMTP_HOST
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+      - key: SUPER_ADMIN_NAME
+        sync: false
+      - key: SUPER_ADMIN_EMAIL
+        sync: false
+      - key: SUPER_ADMIN_PASSWORD
+        sync: false
+    disk:
+      name: kiet-ai-data
+      # This path must match DATA_DIR above. Render mounts the disk here.
+      mountPath: /app/backend/data
+      sizeGB: 1
+

@@ -39,6 +39,20 @@ app = FastAPI(
     ),
 )
 
+from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.requests import Request
+from starlette.responses import Response
+
+class SecurityHeadersMiddleware(BaseHTTPMiddleware):
+    async def dispatch(self, request: Request, call_next):
+        response: Response = await call_next(request)
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["X-XSS-Protection"] = "1; mode=block"
+        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        return response
+
+app.add_middleware(SecurityHeadersMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
@@ -68,7 +82,24 @@ def _startup_diagnostics() -> None:
     log.info("Application Starting — KIET AI Assistant v1.3.0")
     log.info("=" * 60)
 
+    # ── Storage paths — critical for Render Persistent Disk verification ──
+    log.info("Storage configuration:")
+    log.info("  DATA_DIR          = %s", settings.data_dir)
+    log.info("  DOCUMENTS_DIR     = %s", settings.documents_dir)
+    log.info("  CHROMA_PERSIST_DIR= %s", settings.chroma_persist_dir)
+    from pathlib import Path
+    for label, p in [
+        ("documents", settings.documents_dir),
+        ("chroma", settings.chroma_persist_dir),
+    ]:
+        resolved = Path(p)
+        if resolved.exists():
+            log.info("  [OK]  %s dir exists: %s", label, resolved)
+        else:
+            log.warning("  [MISS] %s dir missing (will be created): %s", label, resolved)
+
     # ── MongoDB ──────────────────────────────────────────────────────────
+
     ok, err = mongo_available()
     if ok:
         log.info("MongoDB: Connected (%s)", settings.mongodb_db)
