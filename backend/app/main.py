@@ -25,6 +25,7 @@ from app.core.config import get_settings
 from app.core.logging import get_logger, setup_logging
 from app.db import mongo_available
 from app.services.auth_service import bootstrap_super_admin
+import threading
 
 setup_logging()
 log = get_logger(__name__)
@@ -74,6 +75,45 @@ app.include_router(chat.router, tags=["chat"], dependencies=_auth_dep)
 app.include_router(chats.router, dependencies=_auth_dep)
 app.include_router(admins_api.router, dependencies=[Depends(require_super_admin)])
 app.include_router(students_api.router, dependencies=_admin_dep)
+def _warmup_embedder() -> None:
+    """Background target: trigger the lazy singleton so it is ready before the first user request.
+
+    Design notes
+    ------------
+    * This function contains ZERO loading logic.  It delegates entirely to
+      ``get_embedder()``, which owns the double-checked locking singleton.
+    * If ``get_embedder()`` is called simultaneously by this thread and by an
+      incoming request, the existing ``threading.Lock`` in ``embedder.py``
+      ensures exactly ONE ``Embedder`` instance is ever created.  No duplicate
+      locking is needed here.
+    * Any exception is caught, logged, and swallowed.  The application
+      continues running; the lazy singleton will initialise on the first
+      real request as a fallback.
+    * The thread is started as a daemon so it never blocks Uvicorn shutdown.
+    """
+    from app.services.embeddings import get_embedder  # local import keeps module-level clean
+
+    log.info("Background embedding warm-up started...")
+    try:
+        embedder = get_embedder()
+        if embedder is not None:
+            log.info(
+                "Embedding model loaded successfully (dim=%d). "
+                "Background embedding warm-up completed.",
+                embedder.dim,
+            )
+        else:
+            # Defensive: get_embedder() should never return None, but guard anyway.
+            log.warning(
+                "Background warm-up: get_embedder() returned None — "
+                "lazy loading will initialise the model on first request."
+            )
+    except Exception as exc:  # noqa: BLE001
+        log.warning(
+            "Background warm-up failed: %s — "
+            "lazy loading will initialise the model on first request.",
+            exc,
+        )
 
 
 @app.on_event("startup")
@@ -114,18 +154,15 @@ def _startup_diagnostics() -> None:
     else:
         log.warning("MongoDB: NOT CONNECTED — %s", err)
 
-    # ── Embedding Model ──────────────────────────────────────────────────
-    # Pre-warm here so the first /chat request pays zero model-load cost.
-    try:
-        from app.services.embeddings import get_embedder
-        embedder = get_embedder()
-        log.info(
-            "Embedding Model: Loaded (%s, dim=%d)",
-            settings.embedding_model,
-            embedder.dim,
-        )
-    except Exception as e:  # noqa: BLE001
-        log.warning("Embedding Model: FAILED to pre-load — %s", e)
+    # ── Embedding Model ────────────────────────────────────────────────
+    # NOT pre-loaded inline.  A daemon background thread will call
+    # get_embedder() after startup completes (see end of this handler).
+    # The lazy singleton remains the single source of truth; the thread
+    # is purely an optimisation — if it fails the singleton still works.
+    log.info(
+        "Embedding Model: background warm-up scheduled (%s)",
+        settings.embedding_model,
+    )
 
     # ── ChromaDB ─────────────────────────────────────────────────────────
     # Pre-warm so the collection is opened once and reused for all requests.
@@ -157,6 +194,16 @@ def _startup_diagnostics() -> None:
 
     bootstrap_super_admin()
     log.info("Application Ready — accepting requests")
+
+    # ── Background embedding warm-up ──────────────────────────────────
+    # Launched AFTER 'Application Ready' so startup time is unaffected.
+    # daemon=True: the thread never prevents a clean Uvicorn shutdown.
+    t = threading.Thread(
+        target=_warmup_embedder,
+        name="embedding-warmup",
+        daemon=True,
+    )
+    t.start()
 
 
 @app.get("/")
