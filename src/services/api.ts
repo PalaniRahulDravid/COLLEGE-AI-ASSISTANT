@@ -1,16 +1,10 @@
-/**
- * API service layer.
- *
- * All calls to the FastAPI backend flow through this module.
- * Configure the base URL via VITE_API_BASE_URL (defaults to http://localhost:8000).
- */
+// All backend API calls flow through this module.
+// Configure VITE_API_BASE_URL in .env.local (dev) or Vercel Environment Variables (prod).
 
-const RAW_BASE_URL =
-  (typeof import.meta !== "undefined" && (import.meta as any).env?.VITE_API_BASE_URL) ||
-  "http://localhost:8000";
-const BASE_URL = RAW_BASE_URL.replace(/\/+$/, "");
+const BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000").replace(/\/+$/, "");
 
 let authToken: string | null = null;
+
 
 export function setAuthToken(token: string | null) {
   authToken = token;
