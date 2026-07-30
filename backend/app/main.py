@@ -192,6 +192,15 @@ def _startup_diagnostics() -> None:
     if not settings.jwt_secret:
         log.warning("Auth: JWT_SECRET missing — /auth/login will return 503")
 
+    # ── SMTP / Email ──────────────────────────────────────────────────────
+    # Logs all SMTP config fields (credentials masked) so production failures
+    # can be diagnosed immediately from Railway logs without guessing:
+    #   smtp_configured() = False  → env vars missing in Railway dashboard
+    #   category=AUTH_FAILURE      → wrong Gmail App Password (SMTP 535)
+    #   category=NETWORK_FAILURE   → port 587 blocked / DNS failure
+    from app.services.email import service as _email_svc
+    _email_svc.smtp_diagnostic()
+
     bootstrap_super_admin()
     log.info("Application Ready — accepting requests")
 

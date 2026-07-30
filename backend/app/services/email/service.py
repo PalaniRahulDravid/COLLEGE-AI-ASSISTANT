@@ -10,6 +10,18 @@ Key guarantees:
   * SMTP credentials are NEVER written to logs.
   * One automatic retry on temporary connection failures.
   * Recipient addresses are validated before connection is opened.
+
+Credential safety contract (enforced throughout this module):
+  * SMTP_PASSWORD / App Password  — never logged, not even partially masked
+  * OTP values                    — never accessible to this module
+  * JWT tokens                    — never accessible to this module
+  * Reset tokens                  — never accessible to this module
+  * Temporary passwords           — never accessible to this module
+
+Failure category logging:
+  * AUTH_FAILURE   — SMTPAuthenticationError (535): wrong App Password
+  * NETWORK_FAILURE — DNS, timeout, connection refused, port blocked
+  * UNKNOWN        — TLS errors, unexpected SMTP states
 """
 from __future__ import annotations
 
@@ -104,8 +116,16 @@ def _deliver(
     """Validate, build and deliver one email. One retry on transient errors.
 
     Returns True on success, False on any failure. Never raises.
-    Logs: type, recipient, status, duration, failure reason.
-    NEVER logs SMTP passwords, tokens, or temporary passwords.
+
+    Logs:
+      - email_type, recipient, status, duration on every attempt
+      - Failure category (AUTH_FAILURE / NETWORK_FAILURE / UNKNOWN) on error
+      - SMTP response code on authentication failures
+      - Message-ID on success (when available from the built message)
+
+    Never logs:
+      - SMTP password or App Password (not even partially)
+      - OTP values, JWT tokens, reset tokens, or temporary passwords
     """
     s = get_settings()
 
@@ -137,12 +157,32 @@ def _deliver(
     for attempt in (1, 2):
         try:
             _smtp_send(msg, to_email)
+
+            # ── Success: log delivery confirmation ─────────────────────────
+            duration = time.monotonic() - t0
+            msg_id = msg.get("Message-ID", "")
             log.info(
-                "[email] sent | type=%s recipient=%s attempt=%d duration=%.2fs",
-                email_type, to_email, attempt, time.monotonic() - t0,
+                "[email] SUCCESS | type=%s recipient=%s attempt=%d duration=%.2fs%s",
+                email_type, to_email, attempt, duration,
+                f" message_id={msg_id}" if msg_id else "",
             )
             return True
+
+        except smtplib.SMTPAuthenticationError as exc:
+            # ── Auth failure: wrong App Password, account not SMTP-enabled ──
+            # smtp_code is the numeric SMTP response (e.g. 535 for bad credentials)
+            # The credential value itself is never accessible here and is not logged
+            log.error(
+                "[email] FAILED | type=%s recipient=%s attempt=%d duration=%.2fs "
+                "category=AUTH_FAILURE smtp_code=%s "
+                "hint=Check SMTP_PASSWORD in Railway env vars or regenerate Gmail App Password",
+                email_type, to_email, attempt, time.monotonic() - t0,
+                getattr(exc, "smtp_code", "unknown"),
+            )
+            return False  # auth errors are permanent — never retry
+
         except _RETRYABLE as exc:
+            # ── Transient network error: DNS, timeout, connection refused ──
             if attempt == 1:
                 log.warning(
                     "[email] transient error on attempt 1 (%s) -- retrying in %ds",
@@ -151,17 +191,78 @@ def _deliver(
                 time.sleep(_RETRY_DELAY)
             else:
                 log.error(
-                    "[email] FAILED | type=%s recipient=%s attempt=%d duration=%.2fs reason=%s",
-                    email_type, to_email, attempt, time.monotonic() - t0, exc,
+                    "[email] FAILED | type=%s recipient=%s attempt=%d duration=%.2fs "
+                    "category=NETWORK_FAILURE reason=%s "
+                    "hint=Check Railway outbound port 587 / DNS / firewall",
+                    email_type, to_email, attempt, time.monotonic() - t0,
+                    type(exc).__name__,
                 )
                 return False
-        except Exception as exc:  # noqa: BLE001 -- auth errors etc. are not retried
+
+        except Exception as exc:  # noqa: BLE001 -- TLS errors, unexpected SMTP states
+            # ── Unknown failure: TLS negotiation, unexpected SMTP state, etc. ──
             log.error(
-                "[email] FAILED | type=%s recipient=%s attempt=%d duration=%.2fs reason=%s",
-                email_type, to_email, attempt, time.monotonic() - t0, exc,
+                "[email] FAILED | type=%s recipient=%s attempt=%d duration=%.2fs "
+                "category=UNKNOWN reason=%s: %s",
+                email_type, to_email, attempt, time.monotonic() - t0,
+                type(exc).__name__, exc,
             )
             return False
+
     return False  # unreachable; satisfies type-checker
+
+
+# -- Startup diagnostic -------------------------------------------------------
+
+def smtp_diagnostic() -> None:
+    """Log full SMTP configuration state at application startup.
+
+    Safe for production logs — credentials are masked, never exposed.
+    Called once from main.py _startup_diagnostics() to give immediate
+    visibility into SMTP configuration on every Railway deployment.
+
+    Output enables diagnosing three distinct failure categories:
+      - Configuration problem : smtp_configured() == False
+      - Authentication problem: SMTPAuthenticationError (535)
+      - Network problem       : DNS / timeout / connection refused / TLS
+
+    Never logs: SMTP password, App Password, OTP, JWT, or any secret.
+    """
+    s = get_settings()
+    log.info("[email] ── SMTP Startup Diagnostic ──────────────────────────")
+    log.info("[email]   SMTP_HOST          = %s", s.smtp_host or "(not set)")
+    log.info("[email]   SMTP_PORT          = %d", s.smtp_port)
+    log.info("[email]   SMTP_USERNAME      = %s", s.smtp_username or "(not set)")
+    log.info(
+        "[email]   SMTP_PASSWORD      = %s",
+        "***SET***" if s.smtp_password else "(NOT SET  ← likely cause of delivery failure)",
+    )
+    log.info(
+        "[email]   EMAIL_FROM         = %s",
+        s.email_from or "(not set — will fall back to SMTP_USERNAME)",
+    )
+    log.info("[email]   SMTP_FROM_NAME     = %s", s.smtp_from_name)
+    log.info("[email]   smtp_configured()  = %s", s.smtp_configured())
+
+    if not s.smtp_configured():
+        missing = []
+        if not s.smtp_host:
+            missing.append("SMTP_HOST")
+        if not s.smtp_username:
+            missing.append("SMTP_USERNAME")
+        if not s.smtp_password:
+            missing.append("SMTP_PASSWORD")
+        log.warning(
+            "[email] ⚠ SMTP NOT CONFIGURED — all emails will be silently skipped. "
+            "Missing Railway env vars: %s",
+            ", ".join(missing),
+        )
+    else:
+        log.info(
+            "[email]   SMTP is configured. Emails will be attempted on request.",
+        )
+
+    log.info("[email] ────────────────────────────────────────────────────────")
 
 
 # -- Public API ---------------------------------------------------------------

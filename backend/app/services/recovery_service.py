@@ -1,7 +1,25 @@
-"""Universal Password Recovery Service — role-agnostic 6-digit OTP & reset token management."""
+"""Universal Password Recovery Service — role-agnostic 6-digit OTP & reset token management.
+
+Security Decision (Internal College System)
+--------------------------------------------
+This service intentionally returns HTTP 404 when a forgot-password or resend-otp request
+is made for an email address that does not belong to any registered account.
+
+In public-facing SaaS systems the standard practice is to return HTTP 200 (generic success)
+for ALL emails to prevent user enumeration attacks (OWASP). However, KIET AI Assistant is
+an INTERNAL COLLEGE SYSTEM with a closed, known user population. Enumeration risk is
+negligible in this context, and UX clarity takes priority.
+
+Login (/auth/login) continues to return a generic 401 for all failures — user existence
+is never leaked during authentication. Only the password-recovery flow exposes 404.
+
+Future maintainers: do NOT revert this to silent 200 unless the system is exposed to
+the public internet, at which point the enumeration risk model must be re-evaluated.
+"""
 from __future__ import annotations
 
 import re
+from datetime import timezone
 from typing import Any
 
 from fastapi import BackgroundTasks
@@ -59,17 +77,39 @@ def request_otp(
     email: str,
     background_tasks: BackgroundTasks | None = None,
 ) -> dict[str, Any]:
-    """Universal OTP request endpoint logic. Never leaks email existence."""
+    """Request a 6-digit OTP for password recovery.
+
+    Returns HTTP 404 when the email does not belong to any registered account.
+    This is intentional for the KIET internal college system — see module docstring.
+
+    Logging contract:
+    - Logs user_found=True/False at lookup time
+    - Logs OTP creation with expiry metadata (never the OTP value itself)
+    - Logs email dispatch status
+    - Never logs: OTP value, password hash, JWT, reset token, or any secret
+    """
     _ensure_indexes()
     norm = _normalize_email(email)
     if not norm or not EMAIL_RE.match(norm):
         raise RecoveryServiceError("A valid email address is required.", 422)
 
     user, repo_type, user_id = _resolve_user(norm)
-    if not user or not user_id:
-        # Generic response to prevent email enumeration
-        return {"status": "otp_sent_if_account_exists", "email": norm}
 
+    # ── Unknown email: return 404 (intentional — see module docstring) ──────
+    if not user or not user_id:
+        log.warning(
+            "[recovery] OTP requested | email=%s | user_found=False | action=rejected",
+            norm,
+        )
+        raise RecoveryServiceError("No account found with this email.", 404)
+
+    role = user.get("role", "STUDENT")
+    log.info(
+        "[recovery] OTP requested | email=%s | user_found=True | role=%s | repo=%s",
+        norm, role, repo_type,
+    )
+
+    # ── Cooldown check (only reached for known users) ────────────────────────
     can_send, remaining = otps_repo.can_resend(norm)
     if not can_send:
         raise RecoveryServiceError(
@@ -77,10 +117,24 @@ def request_otp(
         )
 
     name = user.get("name") or user.get("fullName") or norm
-    role = user.get("role", "STUDENT")
     otp_doc = otps_repo.create_otp(user_id, norm, role)
 
-    # Schedule OTP email after DB persistence
+    # ── Structured OTP creation log — expiry metadata, never OTP value ───────
+    expires_at = otp_doc.get("expiresAt")
+    expires_in_seconds = otps_repo.OTP_TTL_MINUTES * 60
+    expires_at_str = (
+        expires_at.replace(tzinfo=timezone.utc).isoformat()
+        if expires_at and not expires_at.tzinfo
+        else (expires_at.isoformat() if expires_at else "unknown")
+    )
+    log.info(
+        "[recovery] OTP created | email=%s | user_id=%s | role=%s | "
+        "expires_at=%s | expires_in=%d seconds",
+        norm, user_id, role, expires_at_str, expires_in_seconds,
+    )
+
+    # ── Schedule OTP email after DB persistence ──────────────────────────────
+    bg = background_tasks is not None
     admin_service._send_or_bg(
         background_tasks,
         email_service.send_password_otp,
@@ -88,6 +142,10 @@ def request_otp(
         otp=otp_doc["otp"],
         name=name,
         expires_minutes=otps_repo.OTP_TTL_MINUTES,
+    )
+    log.info(
+        "[recovery] OTP email dispatched | email=%s | bg_task=%s",
+        norm, bg,
     )
 
     return {"status": "otp_sent_if_account_exists", "email": norm}
@@ -97,31 +155,71 @@ def resend_otp(
     email: str,
     background_tasks: BackgroundTasks | None = None,
 ) -> dict[str, Any]:
-    """Resends a new OTP enforcing the 60-second cooldown."""
+    """Resends a new OTP enforcing the 60-second cooldown.
+
+    User-existence check is performed BEFORE the cooldown check to avoid
+    unnecessary MongoDB roundtrips for non-existent emails.
+
+    Returns HTTP 404 when the email does not belong to any registered account.
+    This is intentional — see module docstring.
+    """
     _ensure_indexes()
     norm = _normalize_email(email)
     if not norm or not EMAIL_RE.match(norm):
         raise RecoveryServiceError("A valid email address is required.", 422)
 
+    # ── Unknown email: reject immediately, before any DB cooldown check ──────
+    user, repo_type, user_id = _resolve_user(norm)
+    if not user or not user_id:
+        log.warning(
+            "[recovery] OTP resend requested | email=%s | user_found=False | action=rejected",
+            norm,
+        )
+        raise RecoveryServiceError("No account found with this email.", 404)
+
+    role = user.get("role", "STUDENT")
+    log.info(
+        "[recovery] OTP resend requested | email=%s | user_found=True | role=%s | repo=%s",
+        norm, role, repo_type,
+    )
+
+    # ── Cooldown check (only reached for known users) ────────────────────────
     can_send, remaining = otps_repo.can_resend(norm)
     if not can_send:
         raise RecoveryServiceError(
             f"Please wait {remaining} seconds before requesting a new OTP.", 429
         )
 
-    user, repo_type, user_id = _resolve_user(norm)
-    if user and user_id:
-        name = user.get("name") or user.get("fullName") or norm
-        role = user.get("role", "STUDENT")
-        otp_doc = otps_repo.create_otp(user_id, norm, role)
-        admin_service._send_or_bg(
-            background_tasks,
-            email_service.send_password_otp,
-            to_email=norm,
-            otp=otp_doc["otp"],
-            name=name,
-            expires_minutes=otps_repo.OTP_TTL_MINUTES,
-        )
+    name = user.get("name") or user.get("fullName") or norm
+    otp_doc = otps_repo.create_otp(user_id, norm, role)
+
+    # ── Structured OTP creation log — expiry metadata, never OTP value ───────
+    expires_at = otp_doc.get("expiresAt")
+    expires_in_seconds = otps_repo.OTP_TTL_MINUTES * 60
+    expires_at_str = (
+        expires_at.replace(tzinfo=timezone.utc).isoformat()
+        if expires_at and not expires_at.tzinfo
+        else (expires_at.isoformat() if expires_at else "unknown")
+    )
+    log.info(
+        "[recovery] OTP created | email=%s | user_id=%s | role=%s | "
+        "expires_at=%s | expires_in=%d seconds",
+        norm, user_id, role, expires_at_str, expires_in_seconds,
+    )
+
+    bg = background_tasks is not None
+    admin_service._send_or_bg(
+        background_tasks,
+        email_service.send_password_otp,
+        to_email=norm,
+        otp=otp_doc["otp"],
+        name=name,
+        expires_minutes=otps_repo.OTP_TTL_MINUTES,
+    )
+    log.info(
+        "[recovery] OTP email dispatched | email=%s | bg_task=%s",
+        norm, bg,
+    )
 
     return {"status": "otp_resent", "cooldownRemaining": 60}
 
